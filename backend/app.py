@@ -233,8 +233,10 @@ def clock(request: Request, response: Response):
             "country": country, "region": region, "source": "ip" if timezone else "device"}
 
 @app.get("/api/efemerides")
-async def efemerides(fecha: str = Query(..., pattern=r"^\\d{2}/\\d{2}$")):
+async def efemerides(fecha: str = Query(...)):
     """Efemérides globales del día/mes local enviado por el navegador."""
+    if len(fecha) != 5 or fecha[2] != "/" or not fecha[:2].isdigit() or not fecha[3:].isdigit():
+        raise HTTPException(400, "Fecha inválida; usa MM/DD")
     try:
         month, day = (int(part) for part in fecha.split("/"))
         date(2000, month, day)
