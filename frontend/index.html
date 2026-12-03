@@ -1,12 +1,100 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#06080c"><title>AtlaStarkcore · Atlas Vivo</title><style>html,body,#globe{margin:0;width:100%;height:100%;overflow:hidden;background:#06080c;color:#d6dee8;font:14px system-ui}#estado{position:absolute;top:14px;left:14px;color:#91a0b5;z-index:2}#barra{position:absolute;bottom:18px;left:5%;width:90%;box-sizing:border-box;background:#0d1117dd;padding:12px;border:1px solid #1d2733;border-radius:14px;z-index:2}.elem{display:flex;gap:8px}.elem button{flex:1;background:#121a23;color:#d6dee8;border:1px solid #273444;padding:8px;border-radius:8px}.elem button.on{background:#4fa3d9;color:#061018}input{width:100%}#panel{position:absolute;right:12px;top:12px;max-width:300px;background:#0d1117ee;padding:12px;border-radius:12px;display:none;z-index:3}a{color:#79c7ff}</style></head><body><div id="globe"></div><div id="estado">Cargando…</div><aside id="panel"></aside><section id="barra"><div class="elem"><button data-e="TIERRA" class="on">TIERRA</button><button data-e="AGUA" class="on">AGUA</button><button data-e="FUEGO" class="on">FUEGO</button><button data-e="AIRE" class="on">AIRE</button></div><input id="t" type="range" min="-1600" max="2026" value="2026"><span id="anio">Cargando fecha…</span></section><script src="https://unpkg.com/globe.gl@2"></script><script>
-const C={TIERRA:'#c8a165',AGUA:'#4fa3d9',FUEGO:'#e4572e',AIRE:'#b8d8e8'},S={elem:new Set(Object.keys(C)),t:2026,presente:2026,nodos:[]},$=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-if(typeof Globe!=='undefined'){
-const g=Globe()($('globe')).globeImageUrl('https://unpkg.com/three-globe/example/img/earth-night.jpg').backgroundImageUrl('https://unpkg.com/three-globe/example/img/night-sky.png').pointLat('lat').pointLng('lon').pointColor(d=>C[d.elemento]).pointAltitude(.015).pointRadius(.12).pointLabel(d=>'<b>'+esc(d.titulo)+'</b><br>'+d.elemento).onPointClick(n=>{const p=$('panel'),pr=n.procedencia||{};p.style.display='block';p.innerHTML='<button id="cerrar">Cerrar</button><h3>'+esc(n.titulo)+'</h3><p><b>Fuente:</b> '+esc(pr.organismo||n.fuente_id)+'</p><p><b>Tipo de ubicación:</b> '+esc(n.tipo_ubicacion||'No especificado')+'</p><p><b>Licencia:</b> '+esc(n.licencia==='dominio_publico_eeuu'?'Dominio público (EE. UU.)':(n.licencia||'No especificada'))+'</p>'+(pr.feed?'<p><b>Feed:</b> '+esc(pr.feed)+'</p>':'')+(pr.atribucion?'<p>'+esc(pr.atribucion)+'</p>':'')+(pr.licencia_url?'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(pr.licencia_url)+'">Política de derechos de USGS</a></p>':'')+'<a target="_blank" rel="noopener noreferrer" href="'+esc(n.url||'#')+'">Abrir registro</a>';$('cerrar').onclick=()=>p.style.display='none'}).onGlobeClick(({lat,lng})=>explorar(lat,lng));
-g.controls().autoRotate=true;g.controls().autoRotateSpeed=.35;
-async function cargar(){let elems=[...S.elem].join(',');if(!elems){g.pointsData([]);$('estado').textContent='Sin capas activas';return}try{let r=await fetch('/api/nodos?t='+S.t+'&elementos='+encodeURIComponent(elems));if(!r.ok)throw Error('HTTP '+r.status);let j=await r.json();S.nodos=j.nodos;g.pointsData(j.nodos);$('estado').textContent=j.nodos.length+' nodos · '+S.t+(S.t>=S.presente?' · EN VIVO':'')+(j.estado.usgs==='error'?' · USGS sin respuesta':'')}catch(e){$('estado').textContent='Error API: '+e.message}}
-async function explorar(lat,lon){try{let r=await fetch('/api/explorar?lat='+lat+'&lon='+lon);if(!r.ok)throw Error('HTTP '+r.status);let j=await r.json();g.pointsData([...S.nodos,...j.nodos]);$('estado').textContent=j.nodos.length+' lugares Wikipedia'}catch(e){$('estado').textContent='Wikipedia no disponible: '+e.message}}
-document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{let e=b.dataset.e;S.elem.has(e)?S.elem.delete(e):S.elem.add(e);b.classList.toggle('on',S.elem.has(e));cargar()});
-let timer;$('t').oninput=e=>{S.t=+e.target.value;$('anio').textContent=S.t>=S.presente?S.presente+' · EN VIVO':S.t<0?(-S.t)+' a.C.':S.t;clearTimeout(timer);timer=setTimeout(cargar,250)};
-(async()=>{let r=await fetch('/api/config');if(!r.ok)throw Error('config '+r.status);let c=await r.json();S.presente=c.presente;S.t=c.presente;$('t').max=c.presente;$('t').value=c.presente;$('anio').textContent=c.presente+' · EN VIVO';await cargar();setInterval(()=>{if(S.t>=S.presente&&S.elem.has('AGUA'))cargar()},60000)})().catch(e=>$('estado').textContent='Error de inicio: '+e.message);
-}else{$('estado').textContent='No se pudo cargar Globe.gl. Comprueba la conexión.'}
-</script></body></html>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111b">
+<title>AtlaStarkcore · Atlas Vivo</title>
+<style>
+:root{color-scheme:dark;--bg:#07111b;--panel:rgba(9,20,31,.88);--line:rgba(157,190,211,.16);--muted:#8da4b5;--text:#e7f0f5;--cyan:#62d4e8;--gold:#d9b77b}
+*{box-sizing:border-box}html,body,#globe{margin:0;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#102638 0,#07111b 65%);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,sans-serif}
+#globe{position:absolute;inset:0}.glass{background:var(--panel);border:1px solid var(--line);box-shadow:0 16px 50px #0006;backdrop-filter:blur(16px);border-radius:16px}
+#top{position:absolute;top:18px;left:20px;z-index:3;padding:13px 16px;min-width:240px}
+.brand{font-size:11px;letter-spacing:.2em;color:var(--cyan);text-transform:uppercase}.title{font-size:20px;font-weight:650;letter-spacing:-.04em;margin:2px 0}.sub{font-size:11px;color:var(--muted)}
+#status{position:absolute;top:20px;right:20px;z-index:3;padding:9px 13px;color:var(--muted);font-size:12px}
+#controls{position:absolute;left:20px;top:118px;z-index:3;width:250px;padding:15px}
+.section{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.layer{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid #ffffff0c}
+.layer:last-of-type{border:0}.layer input{accent-color:var(--cyan);width:15px;height:15px}.dot{width:8px;height:8px;border-radius:50%;display:inline-block;box-shadow:0 0 12px currentColor}
+.layer label{flex:1;cursor:pointer;font-weight:600;letter-spacing:.04em}.state{font-size:10px;color:var(--muted)}
+select,button{font:inherit;color:var(--text);background:#102333;border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+select{width:100%;margin-top:7px;font-size:12px}button{cursor:pointer;transition:.18s ease}button:hover{border-color:#62d4e8aa;background:#153246}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.actions{display:flex;gap:7px;margin-top:12px}.actions button{flex:1;font-size:11px}
+#timeline{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:3;width:min(620px,calc(100% - 40px));padding:13px 17px}
+.timeline-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.year{font-size:18px;font-weight:650}.hint{font-size:11px;color:var(--muted)}
+#time{width:100%;accent-color:var(--cyan)}#detail{position:absolute;right:20px;top:76px;z-index:4;width:min(310px,calc(100% - 40px));padding:17px;display:none;max-height:70vh;overflow:auto}
+#detail h2{font-size:17px;margin:10px 0}.detail-row{margin:9px 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.detail-row b{color:var(--text);display:block;font-size:10px;text-transform:uppercase;letter-spacing:.1em;margin-bottom:2px}a{color:var(--cyan)}
+#foot{position:absolute;bottom:24px;left:20px;z-index:2;font-size:10px;color:#7890a2;pointer-events:none}
+#toast{position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:5;background:#102333;border:1px solid var(--line);border-radius:99px;padding:8px 14px;color:var(--text);font-size:11px;display:none}
+@media(max-width:700px){#top{top:10px;left:10px;padding:10px 12px;min-width:0}#top .sub{display:none}.title{font-size:16px}#status{top:66px;right:10px;font-size:10px;padding:7px 9px}#controls{top:auto;bottom:100px;left:10px;width:190px;padding:10px}#controls .section{margin-bottom:5px}.layer{padding:5px 0}.state{font-size:9px}#timeline{bottom:10px;width:calc(100% - 20px);padding:10px 12px}#foot{display:none}#detail{right:10px;top:112px;width:calc(100% - 20px);max-height:42vh}}
+</style>
+</head>
+<body>
+<div id="globe"></div>
+<header id="top" class="glass"><div class="brand">StarkCore Labs · Experimento</div><div class="title">ATLASTARKCORE</div><div class="sub">Un atlas para explorar patrones en el planeta</div></header>
+<div id="status" class="glass">Conectando con el atlas…</div>
+<section id="controls" class="glass">
+  <p class="section">Capas del atlas</p>
+  <div class="layer"><span class="dot" style="color:#d9b77b;background:#d9b77b"></span><label for="terra">TIERRA</label><input id="terra" type="checkbox" checked><span class="state">explorar</span></div>
+  <div class="layer"><span class="dot" style="color:#62d4e8;background:#62d4e8"></span><label for="agua">AGUA</label><input id="agua" type="checkbox" checked><span class="state">en vivo</span></div>
+  <div class="layer"><span class="dot" style="color:#ff805f;background:#ff805f"></span><label for="fuego">FUEGO</label><input id="fuego" type="checkbox"><span class="state">próximamente</span></div>
+  <div class="layer"><span class="dot" style="color:#b5d8ef;background:#b5d8ef"></span><label for="aire">AIRE</label><input id="aire" type="checkbox"><span class="state">próximamente</span></div>
+  <p class="section" style="margin-top:15px">Filtrar por fuente</p>
+  <select id="source"><option value="all">Todas las fuentes</option></select>
+  <div class="actions"><button id="rotate">Pausa giro</button><button id="clear">Limpiar exploración</button></div>
+</section>
+<aside id="detail" class="glass"></aside>
+<section id="timeline" class="glass"><div class="timeline-head"><span class="section" style="margin:0">Línea temporal</span><span id="year" class="year">Cargando…</span></div><input id="time" type="range" min="-1600" max="2026" value="2026"><div class="hint">Mueve el control para cambiar el periodo · toca el globo para explorar lugares</div></section>
+<div id="foot">USGS · Wikipedia · Visualización experimental</div><div id="toast"></div>
+<script src="https://unpkg.com/globe.gl@2"></script>
+<script>
+const $=id=>document.getElementById(id), COLORS={TIERRA:'#d9b77b',AGUA:'#62d4e8',FUEGO:'#ff805f',AIRE:'#b5d8ef'};
+const S={year:2026,present:2026,layers:new Set(['TIERRA','AGUA']),base:[],explored:[],source:'all',rotating:true};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let globe,refreshTimer;
+function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
+function visible(){return [...S.base,...(S.layers.has('TIERRA')?S.explored:[])].filter(n=>S.layers.has(n.elemento)&&(S.source==='all'||n.fuente_id===S.source))}
+function draw(){if(globe)globe.pointsData(visible())}
+function showDetail(n){
+ const p=n.procedencia||{},d=$('detail');d.style.display='block';
+ const row=(k,v)=>'<div class="detail-row"><b>'+k+'</b>'+esc(v||'No especificado')+'</div>';
+ d.innerHTML='<button id="closeDetail" style="float:right">Cerrar ×</button><div class="brand">'+esc(n.elemento)+' · REGISTRO</div><h2>'+esc(n.titulo)+'</h2>'+row('Fuente',p.organismo||n.fuente_id)+row('Tipo de ubicación',n.tipo_ubicacion)+row('Licencia',n.licencia==='dominio_publico_eeuu'?'Dominio público (EE. UU.)':n.licencia)+ (p.feed?row('Feed',p.feed):'')+(p.atribucion?row('Atribución',p.atribucion):'')+(n.meta?.mag!=null?row('Magnitud',n.meta.mag):'')+(n.meta?.depth_km!=null?row('Profundidad',n.meta.depth_km+' km'):'')+(p.licencia_url?'<div class="detail-row"><a target="_blank" rel="noopener noreferrer" href="'+esc(p.licencia_url)+'">Política de derechos USGS ↗</a></div>':'')+(n.url?'<div class="detail-row"><a target="_blank" rel="noopener noreferrer" href="'+esc(n.url)+'">Abrir registro original ↗</a></div>':'');
+ $('closeDetail').onclick=()=>d.style.display='none';
+}
+async function load(){
+ const elems=[...S.layers].filter(x=>x==='TIERRA'||x==='AGUA').join(',');
+ if(!elems){S.base=[];draw();$('status').textContent='Activa una capa para comenzar';return}
+ try{
+  const r=await fetch('/api/nodos?t='+S.year+'&elementos='+encodeURIComponent(elems));if(!r.ok)throw Error('HTTP '+r.status);
+  const data=await r.json();S.base=data.nodos||[];draw();
+  const count=visible().length,usgs=data.estado?.usgs;
+  $('status').textContent=count+' registros visibles'+(S.year>=S.present?' · datos actuales':' · '+yearLabel(S.year))+(usgs==='error'?' · USGS no responde':'');
+  refreshSources();
+ }catch(e){$('status').textContent='No se pudo cargar el atlas: '+e.message}
+}
+function yearLabel(y){return y<0?Math.abs(y)+' a. C.':y}
+function refreshSources(){
+ const sel=$('source'),old=S.source,ids=[...new Set(S.base.map(n=>n.fuente_id).filter(Boolean))];
+ sel.innerHTML='<option value="all">Todas las fuentes</option>'+ids.map(id=>'<option value="'+esc(id)+'">'+esc(id)+'</option>').join('');
+ S.source=ids.includes(old)||old==='all'?old:'all';sel.value=S.source;
+}
+async function explore(lat,lon){
+ if(!S.layers.has('TIERRA')){notify('Activa TIERRA para explorar este punto');return}
+ try{
+  const r=await fetch('/api/explorar?lat='+lat+'&lon='+lon+'&radio=10000');if(!r.ok)throw Error('HTTP '+r.status);
+  const data=await r.json(),seen=new Set(S.explored.map(n=>n.id));
+  S.explored.push(...(data.nodos||[]).filter(n=>!seen.has(n.id)));draw();
+  $('status').textContent=S.explored.length+' lugares explorados · Wikipedia';notify((data.nodos||[]).length+' resultados alrededor del punto');
+ }catch(e){notify('Wikipedia no disponible: '+e.message)}
+}
+if(typeof Globe==='function'){
+ globe=Globe()($('globe')).globeImageUrl('https://unpkg.com/three-globe/example/img/earth-night.jpg').backgroundImageUrl('https://unpkg.com/three-globe/example/img/night-sky.png').pointLat('lat').pointLng('lon').pointColor(n=>COLORS[n.elemento]||'#fff').pointAltitude(n=>n.elemento==='AGUA'?.018:.012).pointRadius(n=>n.elemento==='AGUA'?.19:.13).pointLabel(n=>'<b>'+esc(n.titulo)+'</b><br>'+esc(n.elemento)).onPointClick(showDetail).onGlobeClick(({lat,lng})=>explore(lat,lng));
+ globe.controls().autoRotate=true;globe.controls().autoRotateSpeed=.32;
+ Object.entries({terra:'TIERRA',agua:'AGUA',fuego:'FUEGO',aire:'AIRE'}).forEach(([id,layer])=>$(id).addEventListener('change',e=>{e.target.checked?S.layers.add(layer):S.layers.delete(layer);if(layer==='TIERRA'&&!e.target.checked)S.explored=[];load()}));
+ $('source').onchange=e=>{S.source=e.target.value;draw()};
+ $('rotate').onclick=()=>{S.rotating=!S.rotating;globe.controls().autoRotate=S.rotating;$('rotate').textContent=S.rotating?'Pausa giro':'Reanudar giro'};
+ $('clear').onclick=()=>{S.explored=[];draw();notify('Exploración local limpiada')};
+ $('time').oninput=e=>{S.year=+e.target.value;$('year').textContent=yearLabel(S.year)+(S.year>=S.present?' · ACTUAL':'');clearTimeout(refreshTimer);refreshTimer=setTimeout(load,260)};
+ (async()=>{const r=await fetch('/api/config');if(!r.ok)throw Error('config '+r.status);const c=await r.json();S.present=c.presente;S.year=c.presente;$('time').max=c.presente;$('time').value=c.presente;$('year').textContent=c.presente+' · ACTUAL';await load();setInterval(()=>{if(S.year>=S.present&&S.layers.has('AGUA'))load()},60000)})().catch(e=>$('status').textContent='Error de inicio: '+e.message);
+}else{$('status').textContent='Globe.gl no está disponible. Comprueba tu conexión.'}
+</script>
+</body></html>
