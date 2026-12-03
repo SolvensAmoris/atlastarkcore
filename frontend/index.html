@@ -84,7 +84,7 @@ async function loadHistory(force=false){
 function renderLiveFeed(){
  const host=$('live-feed');if(!host)return;
  const events=S.base.filter(n=>n.elemento==='AGUA').sort((a,b)=>(b.meta?.time_ms||0)-(a.meta?.time_ms||0)).slice(0,4);
- host.innerHTML=events.length?events.map(n=>'<article class="feed-item"><strong>'+esc(n.meta?.mag==null?'Magnitud no indicada':'M '+n.meta.mag)+' · '+esc(n.titulo.replace(/^M[^·]+·\\s*/,''))+'</strong><p>'+esc(n.meta?.time_ms?new Date(n.meta.time_ms).toLocaleString('es-MX'):'Fecha no indicada')+'</p><a href="'+esc(n.url||'#')+'" target="_blank" rel="noopener noreferrer">Registro USGS ↗</a></article>').join(''):'No hay eventos en el feed de las últimas 24 horas, o USGS no responde.';
+ host.innerHTML=events.length?events.map(n=>'<article class="feed-item"><strong>'+esc(n.titulo)+'</strong><p>'+esc(n.meta?.time_ms?new Date(n.meta.time_ms).toLocaleString('es-MX'):'Fecha no indicada')+'</p><a href="'+esc(n.url||'#')+'" target="_blank" rel="noopener noreferrer">Registro USGS ↗</a></article>').join(''):'No hay eventos en el feed de las últimas 24 horas, o USGS no responde.';
 }
 function showDetail(n){
  const p=n.procedencia||{},d=$('detail');d.style.display='block';
