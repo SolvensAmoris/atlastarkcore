@@ -1,4 +1,6 @@
 import pytest
+import app as atlas
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from catalogo import Catalogo, Fuente, cargar_catalogo
 from licencias import registro_reutilizable
@@ -57,3 +59,21 @@ def test_ids_duplicados_fallan():
     c["fuentes"].append(c["fuentes"][0])
     with pytest.raises(ValidationError, match="ids duplicados"):
         Catalogo.model_validate(c)
+
+
+def test_efemerides_endpoint_uses_local_date_and_day_cache(monkeypatch):
+    async def fake_events(month, day):
+        return [{"anio": 1969, "descripcion": "Evento de prueba",
+                 "titulo": "Prueba", "url": "https://es.wikipedia.org/wiki/Prueba"}]
+
+    monkeypatch.setattr(atlas, "efemerides_wikipedia", fake_events)
+    response = TestClient(atlas.app).get("/api/efemerides?fecha=12/03")
+    assert response.status_code == 200
+    assert response.json()["fecha"] == "12/03"
+    assert response.json()["alcance"] == "global"
+    assert response.headers["cache-control"].startswith("public, s-maxage=86400")
+
+
+def test_efemerides_endpoint_rejects_invalid_local_date():
+    response = TestClient(atlas.app).get("/api/efemerides?fecha=13/40")
+    assert response.status_code == 400
