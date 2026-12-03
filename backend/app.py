@@ -19,8 +19,6 @@ DB_PATH = Path("/tmp/atlastarkcore-atlas.db")
 FRONT = BASE.parent / "frontend"
 PRESENTE = date.today().year
 UA = {"User-Agent": "AtlaStarkcore/0.1 (research atlas; https://github.com/SolvensAmoris/atlastarkcore)"}
-USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson"
-USGS_CREDIT_URL = "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
 # Fail closed: validate the source catalog during application import/startup.
 CATALOGO = cargar_catalogo()
 Elemento = Literal["TIERRA", "AGUA", "FUEGO", "AIRE"]
@@ -111,6 +109,10 @@ def mapear_evento_usgs(feature: dict[str, Any], feed_generated_ms: Optional[int]
         raise ValueError("USGS no está habilitado por el catálogo validado")
     if source.modo != "api_viva" or not source.endpoint:
         raise ValueError("La fuente USGS no tiene endpoint api_viva válido")
+    if source.tipo_ubicacion != "observacion" or source.licencia_datos != "dominio_publico_eeuu":
+        raise ValueError("El catálogo USGS no declara observacion y dominio_publico_eeuu")
+    if not source.atribucion or not source.licencia_url:
+        raise ValueError("El catálogo USGS no declara atribución y referencia de licencia")
     props = feature.get("properties") or {}
     geometry = feature.get("geometry") or {}
     coords = geometry.get("coordinates") or []
@@ -131,8 +133,8 @@ def mapear_evento_usgs(feature: dict[str, Any], feed_generated_ms: Optional[int]
         fuente_id=source.id,
         integracion=Integracion(modo="api_viva", ttl_s=60),
         evidencia="dato_primario",
-        tipo_ubicacion="observacion",
-        licencia="dominio_publico_eeuu",
+        tipo_ubicacion=source.tipo_ubicacion,
+        licencia=source.licencia_datos,
         procedencia={
             "organismo": "U.S. Geological Survey (USGS)",
             "programa": "Earthquake Hazards Program / ComCat",
@@ -142,9 +144,9 @@ def mapear_evento_usgs(feature: dict[str, Any], feed_generated_ms: Optional[int]
             "evento_id": event_id,
             "evento_url": event_url,
             "evento_actualizado_ms": props.get("updated"),
-            "atribucion": "Credit: U.S. Geological Survey",
+            "atribucion": source.atribucion,
             "licencia": "Datos producidos por USGS: dominio público en EE. UU.; USGS solicita crédito de fuente.",
-            "licencia_url": USGS_CREDIT_URL,
+            "licencia_url": source.licencia_url,
         },
         url=event_url,
         meta={"mag": mag, "time_ms": props.get("time"), "depth_km": depth_km},
