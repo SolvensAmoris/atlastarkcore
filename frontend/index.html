@@ -78,7 +78,7 @@ async function loadHistory(force=false){
   const r=await fetch('/api/efemerides?fecha='+encodeURIComponent(local.key),{cache:'default'});
   if(!r.ok)throw Error('HTTP '+r.status);
   const data=await r.json(),events=data.eventos||[];
-  $('history-feed').innerHTML=events.length?events.map(ev=>'<article class="feed-item"><strong>'+esc(ev.anio||'Fecha no indicada')+'</strong><p>'+esc(ev.descripcion)+'</p><a href="'+esc(ev.url)+'" target="_blank" rel="noopener noreferrer">Leer artículo · '+esc(ev.titulo)+' ↗</a></article>').join(''):'No hay efemérides disponibles para esta fecha.';
+  $('history-feed').innerHTML=events.length?events.map(ev=>'<article class="feed-item"><strong>'+esc(ev.anio||'Fecha no indicada')+'</strong><p>'+esc(ev.descripcion)+'</p><a href="'+esc(ev.url)+'" target="_blank" rel="noopener noreferrer">Leer artículo · '+esc(ev.titulo)+' ↗</a><div class="feed-note">Atribución: Wikipedia en español · <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></div></article>').join(''):'No hay efemérides disponibles para esta fecha.';
  }catch(e){$('history-feed').textContent='Efemérides no disponibles en este momento.';historyKey=null}
 }
 function renderLiveFeed(){
