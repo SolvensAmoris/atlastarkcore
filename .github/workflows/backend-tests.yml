@@ -1,7 +1,7 @@
 name: backend-tests
 on:
   push:
-    branches: [main, "mvp/**"]
+    branches: [main, "mvp/**", "docs/**"]
   pull_request:
     branches: [main]
 jobs:
@@ -13,4 +13,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r backend/requirements.txt pytest
-      - run: cd backend && python -m pytest tests/ -q
+      - run: cd backend && PYTHONPATH=.. python -m pytest tests/ -q
