@@ -7,12 +7,21 @@ def test_catalogo_mvp_tiene_ids_unicos():
     c = cargar_catalogo()
     ids = [f.id for f in c.fuentes]
     assert len(ids) == len(set(ids))
-    assert len(ids) == 9
+    assert len(ids) == 10
 
-def test_unica_fuente_de_globo_implementada_es_usgs():
+def test_unica_fuente_geografica_implementada_es_usgs():
     c = cargar_catalogo()
-    implementadas = [f.id for f in c.fuentes if f.estado == "IMPLEMENTADA"]
+    implementadas = [f.id for f in c.fuentes
+                     if f.estado == "IMPLEMENTADA" and f.tipo_ubicacion != "sin_geo"]
     assert implementadas == ["earthquake-usgs-gov"]
+
+
+def test_efemerides_wikipedia_es_feed_implementado_no_geografico():
+    f = next(f for f in cargar_catalogo().fuentes if f.id == "wikipedia-onthisday")
+    assert f.estado == "IMPLEMENTADA"
+    assert f.tipo_ubicacion == "sin_geo"
+    assert f.licencia_datos == "cc_by_sa"
+    assert f.licencia_url.endswith("/by-sa/4.0/deed.es")
 
 def test_met_solo_admite_registro_public_domain():
     assert registro_reutilizable("metmuseum-org", {"isPublicDomain": True})
