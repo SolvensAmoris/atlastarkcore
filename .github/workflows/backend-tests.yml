@@ -1,7 +1,7 @@
 name: backend-tests
 on:
   push:
-    branches: [main, "mvp/**", "docs/**"]
+    branches: [main, "mvp/**", "docs/**", "experiment/**"]
   pull_request:
     branches: [main]
 jobs:
