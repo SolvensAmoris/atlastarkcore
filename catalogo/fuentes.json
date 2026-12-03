@@ -1,5 +1,5 @@
 {
-  "version": "0.4.0-mvp",
+  "version": "0.5.0-mvp",
   "politica": "La licencia se valida por registro. Una licencia general de la fuente no autoriza automáticamente cada obra, imagen o documento.",
   "fuentes": [
     {
@@ -166,6 +166,27 @@
       "campo_licencia": "is_public_domain == true",
       "verificacion": "confirmada",
       "notas": "60 solicitudes/minuto anónimas; enviar AIC-User-Agent. Metadatos CC0 salvo description CC BY 4.0; imagen solo si is_public_domain=true."
+    },
+    {
+      "id": "wikipedia-onthisday",
+      "dominio": "wikipedia.org",
+      "elemento": "TIERRA",
+      "descripcion": "Efemérides globales por día y mes (Wikipedia en español)",
+      "decision_catalogo": "integrar",
+      "estado": "IMPLEMENTADA",
+      "tipo_ubicacion": "sin_geo",
+      "modo": "api_datos",
+      "url_publica": "https://es.wikipedia.org/wiki/Anexo:Efem%C3%A9rides",
+      "endpoint": "https://api.wikimedia.org/feed/v1/wikipedia/es/onthisday/all/{MM}/{DD}",
+      "requiere_clave": false,
+      "licencia_uso": "verificada",
+      "licencia_datos": "cc_by_sa",
+      "atribucion": "Wikipedia en español; contenido bajo CC BY-SA 4.0.",
+      "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.es",
+      "politica_licencia_registro": "cc_by_sa",
+      "campo_licencia": "CC BY-SA 4.0; artículo e historial de autores por registro",
+      "verificacion": "confirmada",
+      "notas": "Efemérides globales, no geolocalizadas. Se muestran en tarjetas y nunca como puntos del globo. Caché por día/mes; atribución y licencia visibles."
     }
   ]
 }
