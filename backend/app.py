@@ -1,6 +1,6 @@
 """AtlaStarkcore · Atlas Vivo · MVP v0.1."""
 from __future__ import annotations
-import logging, sqlite3, time
+import json, logging, sqlite3, time
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -9,6 +9,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
+from backend.catalogo import cargar_catalogo
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("atlas")
@@ -53,14 +54,8 @@ class NodoAtlas(BaseModel):
             raise ValueError("TIERRA no admite evidencia simulacion")
         return self
 
-SEED = [
- {"id":"tierra-loc-jefferson","titulo":"Biblioteca del Congreso · Edificio Jefferson","lat":38.8887,"lon":-77.0047,"elemento":"TIERRA","epoca":{"anio":1897},"fuente_id":"loc.gov","integracion":{"modo":"api_datos","ttl_s":86400},"evidencia":"dato_primario","url":"https://www.loc.gov/"},
- {"id":"tierra-met-sede","titulo":"Museo Metropolitano de Arte · sede","lat":40.7794,"lon":-73.9632,"elemento":"TIERRA","epoca":{"anio":1880},"fuente_id":"metmuseum.org","integracion":{"modo":"api_datos","ttl_s":86400},"evidencia":"dato_primario","url":"https://www.metmuseum.org/"},
- {"id":"tierra-mapa-amsterdam-1650","titulo":"Mapa histórico georreferenciado (capa 1650–1700)","lat":52.3676,"lon":4.9041,"elemento":"TIERRA","epoca":{"anio":1650,"anio_fin":1700},"fuente_id":"oldmapsonline.org","integracion":{"modo":"deep_link","plantilla":"https://www.oldmapsonline.org/?lat={lat}&lon={lon}&zoom={zoom}"},"evidencia":"dato_primario","url":"https://www.oldmapsonline.org/"},
- {"id":"fuego-tamano-real-groenlandia","titulo":"Escala real: Groenlandia frente a África","lat":72.0,"lon":-40.0,"elemento":"FUEGO","epoca":{},"fuente_id":"thetruesize.com","integracion":{"modo":"embed"},"evidencia":"visualizacion","url":"https://thetruesize.com/"},
- {"id":"fuego-bm-poblacion","titulo":"Banco Mundial · Población total (ancla: Washington D. C.)","lat":38.9,"lon":-77.04,"elemento":"FUEGO","epoca":{},"fuente_id":"data.worldbank.org","integracion":{"modo":"api_datos","ttl_s":86400},"evidencia":"dato_primario","url":"https://data.worldbank.org/indicator/SP.POP.TOTL","meta":{"indicador":"SP.POP.TOTL"}},
- {"id":"aire-stonehenge","titulo":"Stonehenge (lugar insólito)","lat":51.1789,"lon":-1.8262,"elemento":"AIRE","epoca":{},"fuente_id":"atlasobscura.com","integracion":{"modo":"deep_link"},"evidencia":"visualizacion","url":"https://www.atlasobscura.com/"},
-]
+SEED = []  # No sembrar sedes institucionales como si fueran observaciones geográficas.
+
 def db():
     con=sqlite3.connect(DB_PATH, timeout=10)
     con.execute("CREATE TABLE IF NOT EXISTS nodos (id TEXT PRIMARY KEY, json TEXT NOT NULL)")
@@ -101,7 +96,7 @@ async def usgs_nodos():
     for f in geo.get("features",[]):
         p=f.get("properties",{}); lon,lat=f["geometry"]["coordinates"][:2]; mag=p.get("mag")
         try:
-            out.append(NodoAtlas(id=f"usgs-{f['id']}",titulo=f"M{mag if mag is not None else '?'} · {p.get('place','')}",lat=lat,lon=lon,elemento="AGUA",epoca=Epoca(anio=PRESENTE,presente=True),fuente_id="earthquake.usgs.gov",integracion=Integracion(modo="api_viva",ttl_s=60),evidencia="dato_primario",url=p.get("url"),meta={"mag":mag,"time_ms":p.get("time")}))
+            out.append(NodoAtlas(id=f"usgs-{f['id']}",titulo=f"M{mag if mag is not None else '?'} · {p.get('place','')}",lat=lat,lon=lon,elemento="AGUA",epoca=Epoca(anio=PRESENTE,presente=True),fuente_id="earthquake-usgs-gov",integracion=Integracion(modo="api_viva",ttl_s=60),evidencia="dato_primario",url=p.get("url"),meta={"mag":mag,"time_ms":p.get("time")}))
         except (ValueError,KeyError,TypeError): continue
     return out,"ok"
 
@@ -111,7 +106,7 @@ async def explorar_wiki(lat,lon,radio):
     except Exception as exc: log.warning("Wikipedia no disponible: %s",exc); return []
     out=[]
     for g in data.get("query",{}).get("geosearch",[]):
-        try: out.append(NodoAtlas(id=f"wiki-{g['pageid']}",titulo=g["title"],lat=g["lat"],lon=g["lon"],elemento="TIERRA",fuente_id="wikipedia.org",integracion=Integracion(modo="api_datos",ttl_s=86400),evidencia="dato_primario",url=f"https://es.wikipedia.org/?curid={g['pageid']}"))
+        try: out.append(NodoAtlas(id=f"wiki-{g['pageid']}",titulo=g["title"],lat=g["lat"],lon=g["lon"],elemento="TIERRA",fuente_id="wikipedia-org",integracion=Integracion(modo="api_datos",ttl_s=86400),evidencia="dato_primario",url=f"https://es.wikipedia.org/?curid={g['pageid']}"))
         except (KeyError,ValueError,TypeError): continue
     return out
 
@@ -125,6 +120,11 @@ def health():
 @app.get("/api/config")
 def config():
     return {"presente":PRESENTE,"t_min":-1600,"elementos":["TIERRA","AGUA","FUEGO","AIRE"]}
+
+@app.get("/api/catalogo")
+def catalogo():
+    """Fuentes y políticas de licencia; no implica que todas estén conectadas."""
+    return cargar_catalogo().model_dump()
 
 @app.get("/api/nodos")
 async def nodos(t:int=Query(PRESENTE,ge=-1600,le=PRESENTE),elementos:str=Query("TIERRA,AGUA,FUEGO,AIRE")):
