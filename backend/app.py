@@ -9,7 +9,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
-from backend.catalogo import cargar_catalogo
+from backend.catalogo import cargar_catalogo, fuente_por_id
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("atlas")
@@ -20,8 +20,13 @@ FRONT = BASE.parent / "frontend"
 PRESENTE = date.today().year
 UA = {"User-Agent": "AtlaStarkcore/0.1 (research atlas; https://github.com/SolvensAmoris/atlastarkcore)"}
 USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson"
+USGS_CREDIT_URL = "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+# Fail closed: validate the source catalog during application import/startup.
+CATALOGO = cargar_catalogo()
 Elemento = Literal["TIERRA", "AGUA", "FUEGO", "AIRE"]
 ModoIntegracion = Literal["api_viva", "api_datos", "feed_batch", "archivo_estatico", "deep_link", "embed", "calculo_local"]
+TipoUbicacion = Literal["observacion", "dato_calculado", "estimacion", "sede_o_ancla", "sin_geo"]
+LicenciaNodo = Literal["dominio_publico_eeuu", "cc0", "cc_by_sa", "mixta", "restringida", "pendiente"]
 
 class Epoca(BaseModel):
     anio: Optional[int] = None
@@ -43,13 +48,24 @@ class NodoAtlas(BaseModel):
     fuente_id: str
     integracion: Integracion
     evidencia: Literal["dato_primario", "visualizacion", "simulacion"]
+    tipo_ubicacion: Optional[TipoUbicacion] = None
+    licencia: Optional[LicenciaNodo] = None
+    procedencia: dict[str, Any] = Field(default_factory=dict)
     url: Optional[str] = None
     meta: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def invariantes(self):
-        if self.elemento == "AGUA" and (self.integracion.modo != "api_viva" or not self.epoca.presente):
-            raise ValueError("AGUA exige api_viva y epoca.presente=true")
+        if self.elemento == "AGUA":
+            if self.integracion.modo != "api_viva" or not self.epoca.presente:
+                raise ValueError("AGUA exige api_viva y epoca.presente=true")
+            if self.tipo_ubicacion != "observacion":
+                raise ValueError("AGUA exige tipo_ubicacion=observacion")
+            if self.licencia != "dominio_publico_eeuu":
+                raise ValueError("AGUA exige licencia USGS declarada")
+            required = {"organismo", "feed", "endpoint", "evento_id", "atribucion", "licencia_url"}
+            if not required.issubset(self.procedencia):
+                raise ValueError("AGUA exige procedencia USGS completa")
         if self.elemento == "TIERRA" and self.evidencia == "simulacion":
             raise ValueError("TIERRA no admite evidencia simulacion")
         return self
@@ -88,16 +104,69 @@ async def get_cacheado(clave,ttl,url,params=None):
     _cache[clave]=(time.time(),data)
     return data
 
+def mapear_evento_usgs(feature: dict[str, Any], feed_generated_ms: Optional[int] = None) -> NodoAtlas:
+    """Map one USGS event to a globe node with explicit source and license provenance."""
+    source = fuente_por_id("earthquake-usgs-gov")
+    if source is None or source.estado != "IMPLEMENTADA" or source.licencia_uso != "verificada":
+        raise ValueError("USGS no está habilitado por el catálogo validado")
+    if source.modo != "api_viva" or not source.endpoint:
+        raise ValueError("La fuente USGS no tiene endpoint api_viva válido")
+    props = feature.get("properties") or {}
+    geometry = feature.get("geometry") or {}
+    coords = geometry.get("coordinates") or []
+    event_id = feature.get("id")
+    if len(coords) < 2 or not event_id:
+        raise ValueError("Evento USGS sin coordenadas o identificador")
+    lon, lat = coords[:2]
+    depth_km = coords[2] if len(coords) > 2 else None
+    mag = props.get("mag")
+    event_url = props.get("url")
+    return NodoAtlas(
+        id=f"usgs-{event_id}",
+        titulo=f"M{mag if mag is not None else '?'} · {props.get('place','')}",
+        lat=lat,
+        lon=lon,
+        elemento="AGUA",
+        epoca=Epoca(anio=PRESENTE, presente=True),
+        fuente_id=source.id,
+        integracion=Integracion(modo="api_viva", ttl_s=60),
+        evidencia="dato_primario",
+        tipo_ubicacion="observacion",
+        licencia="dominio_publico_eeuu",
+        procedencia={
+            "organismo": "U.S. Geological Survey (USGS)",
+            "programa": "Earthquake Hazards Program / ComCat",
+            "feed": "all_day.geojson",
+            "endpoint": source.endpoint,
+            "feed_generated_ms": feed_generated_ms,
+            "evento_id": event_id,
+            "evento_url": event_url,
+            "evento_actualizado_ms": props.get("updated"),
+            "atribucion": "Credit: U.S. Geological Survey",
+            "licencia": "Datos producidos por USGS: dominio público en EE. UU.; USGS solicita crédito de fuente.",
+            "licencia_url": USGS_CREDIT_URL,
+        },
+        url=event_url,
+        meta={"mag": mag, "time_ms": props.get("time"), "depth_km": depth_km},
+    )
+
 async def usgs_nodos():
-    try: geo=await get_cacheado("usgs",60,USGS_URL)
+    source = fuente_por_id("earthquake-usgs-gov")
+    if source is None or source.estado != "IMPLEMENTADA" or not source.endpoint:
+        log.error("USGS no habilitado por catálogo")
+        return [], "catalogo"
+    try:
+        geo=await get_cacheado("usgs",60,source.endpoint)
     except Exception as exc:
         log.warning("USGS no disponible: %s",exc); return [],"error"
+    generated = (geo.get("metadata") or {}).get("generated")
     out=[]
-    for f in geo.get("features",[]):
-        p=f.get("properties",{}); lon,lat=f["geometry"]["coordinates"][:2]; mag=p.get("mag")
+    for feature in geo.get("features",[]):
         try:
-            out.append(NodoAtlas(id=f"usgs-{f['id']}",titulo=f"M{mag if mag is not None else '?'} · {p.get('place','')}",lat=lat,lon=lon,elemento="AGUA",epoca=Epoca(anio=PRESENTE,presente=True),fuente_id="earthquake-usgs-gov",integracion=Integracion(modo="api_viva",ttl_s=60),evidencia="dato_primario",url=p.get("url"),meta={"mag":mag,"time_ms":p.get("time")}))
-        except (ValueError,KeyError,TypeError): continue
+            out.append(mapear_evento_usgs(feature, generated))
+        except (ValueError,KeyError,TypeError) as exc:
+            log.warning("Evento USGS excluido por estructura inválida: %s",exc)
+            continue
     return out,"ok"
 
 async def explorar_wiki(lat,lon,radio):
@@ -124,7 +193,7 @@ def config():
 @app.get("/api/catalogo")
 def catalogo():
     """Fuentes y políticas de licencia; no implica que todas estén conectadas."""
-    return cargar_catalogo().model_dump()
+    return CATALOGO.model_dump()
 
 @app.get("/api/nodos")
 async def nodos(t:int=Query(PRESENTE,ge=-1600,le=PRESENTE),elementos:str=Query("TIERRA,AGUA,FUEGO,AIRE")):
