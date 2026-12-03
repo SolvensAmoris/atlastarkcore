@@ -10,7 +10,7 @@
       "decision_catalogo": "integrar",
       "estado": "IMPLEMENTADA",
       "tipo_ubicacion": "observacion",
-      "modo": "feed_batch",
+      "modo": "api_viva",
       "url_publica": "https://earthquake.usgs.gov/",
       "endpoint": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
       "requiere_clave": false,
