@@ -188,6 +188,19 @@ app=FastAPI(title="AtlaStarkcore · Atlas Vivo",version="0.1.0")
 def health():
     return {"ok":True,"app":"AtlaStarkcore","version":"0.1.0","storage":"ephemeral-seed"}
 
+@app.get("/api/clock")
+def clock(request: Request, response: Response):
+    """Devuelve zona horaria aproximada de la IP; nunca expone la IP del visitante."""
+    headers = request.headers
+    timezone = headers.get("x-vercel-ip-timezone")
+    city = headers.get("x-vercel-ip-city")
+    country = headers.get("x-vercel-ip-country")
+    region = headers.get("x-vercel-ip-country-region")
+    from urllib.parse import unquote
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return {"timezone": timezone, "city": unquote(city) if city else None,
+            "country": country, "region": region, "source": "ip" if timezone else "device"}
+
 @app.get("/api/config")
 def config():
     return {"presente":PRESENTE,"t_min":-1600,"elementos":["TIERRA","AGUA","FUEGO","AIRE"]}
