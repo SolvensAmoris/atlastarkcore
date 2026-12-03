@@ -73,7 +73,7 @@ async function load(){
 }
 function yearLabel(y){return y<0?Math.abs(y)+' a. C.':y}
 function refreshSources(){
- const sel=$('source'),old=S.source,ids=[...new Set(S.base.map(n=>n.fuente_id).filter(Boolean))];
+ const sel=$('source'),old=S.source,ids=[...new Set([...S.base,...S.explored].map(n=>n.fuente_id).filter(Boolean))];
  sel.innerHTML='<option value="all">Todas las fuentes</option>'+ids.map(id=>'<option value="'+esc(id)+'">'+esc(id)+'</option>').join('');
  S.source=ids.includes(old)||old==='all'?old:'all';sel.value=S.source;
 }
@@ -81,8 +81,9 @@ async function explore(lat,lon){
  if(!S.layers.has('TIERRA')){notify('Activa TIERRA para explorar este punto');return}
  try{
   const r=await fetch('/api/explorar?lat='+lat+'&lon='+lon+'&radio=10000');if(!r.ok)throw Error('HTTP '+r.status);
-  const data=await r.json(),seen=new Set(S.explored.map(n=>n.id));
-  S.explored.push(...(data.nodos||[]).filter(n=>!seen.has(n.id)));refreshSources();draw();
+  const data=await r.json(),seen=new Set(S.explored.map(n=>n.id)),fresh=[];
+  for(const node of data.nodos||[]){if(!seen.has(node.id)){seen.add(node.id);fresh.push(node)}}
+  S.explored.push(...fresh);refreshSources();draw();
   $('status').textContent=S.explored.length+' lugares explorados · Wikipedia';notify((data.nodos||[]).length+' resultados alrededor del punto');
  }catch(e){notify('Wikipedia no disponible: '+e.message)}
 }
