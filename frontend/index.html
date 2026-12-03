@@ -21,7 +21,12 @@ select{width:100%;margin-top:7px;font-size:12px}button{cursor:pointer;transition
 .actions{display:flex;gap:7px;margin-top:12px}.actions button{flex:1;font-size:11px}
 #timeline{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:3;width:min(620px,calc(100% - 40px));padding:13px 17px}
 .timeline-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.year{font-size:18px;font-weight:650}.timeline-meta{text-align:right;min-width:0}.local-clock{font-size:11px;color:var(--cyan);font-variant-numeric:tabular-nums;white-space:nowrap}.local-place{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}.hint{font-size:11px;color:var(--muted)}
-#time{width:100%;accent-color:var(--cyan)}#detail{position:absolute;right:20px;top:76px;z-index:4;width:min(310px,calc(100% - 40px));padding:17px;display:none;max-height:70vh;overflow:auto}
+#time{width:100%;accent-color:var(--cyan)}#discover{position:absolute;right:20px;top:76px;z-index:3;width:min(350px,calc(100% - 40px));padding:15px;max-height:66vh;overflow:auto}
+.discover-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.discover-title{font-size:14px;font-weight:700;letter-spacing:-.02em}.discover-sub{font-size:10px;color:var(--muted)}
+.feed-section{border-top:1px solid var(--line);padding-top:11px;margin-top:11px}.feed-heading{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--cyan);margin-bottom:7px}
+.feed-item{padding:8px 0;border-bottom:1px solid #ffffff0c}.feed-item:last-child{border:0}.feed-item strong{font-size:11px;color:var(--gold)}.feed-item p{font-size:11px;line-height:1.4;margin:3px 0;color:var(--text)}.feed-item a{font-size:10px}.feed-note{font-size:9px;color:var(--muted);line-height:1.4;margin-top:7px}
+#detail{position:absolute;right:20px;top:76px;z-index:4;width:min(310px,calc(100% - 40px));padding:17px;display:none;max-height:70vh;overflow:auto}
 #detail h2{font-size:17px;margin:10px 0}.detail-row{margin:9px 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.detail-row b{color:var(--text);display:block;font-size:10px;text-transform:uppercase;letter-spacing:.1em;margin-bottom:2px}a{color:var(--cyan)}
 #foot{position:absolute;bottom:24px;left:20px;z-index:2;font-size:10px;color:#7890a2;pointer-events:none}
 #toast{position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:5;background:#102333;border:1px solid var(--line);border-radius:99px;padding:8px 14px;color:var(--text);font-size:11px;display:none}
@@ -42,7 +47,12 @@ select{width:100%;margin-top:7px;font-size:12px}button{cursor:pointer;transition
   <select id="source"><option value="all">Todas las fuentes</option></select>
   <div class="actions"><button id="rotate">Pausa giro</button><button id="clear">Limpiar exploración</button></div>
 </section>
-<aside id="detail" class="glass"></aside>
+<aside id="discover" class="glass">
+  <div class="discover-head"><div><div class="brand">ATLAS · DESCUBRIMIENTO</div><div class="discover-title">Memoria del mundo</div><div class="discover-sub" id="discover-date">Consultando fecha local…</div></div><span class="dot" style="color:#62d4e8;background:#62d4e8"></span></div>
+  <div class="feed-section" style="border:0;padding-top:0;margin-top:0"><div class="feed-heading">Un día como hoy · Global</div><div id="history-feed" class="feed-note">Cargando efemérides…</div><div class="feed-note">Wikipedia en español · CC BY-SA 4.0 · <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener noreferrer">licencia</a>. Los acontecimientos no están geolocalizados.</div></div>
+  <div class="feed-section"><div class="feed-heading">Sismos recientes · USGS</div><div id="live-feed" class="feed-note">Cargando feed sísmico…</div><div class="feed-note">Feed global de las últimas 24 horas. Crédito: U.S. Geological Survey · <a href="https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits" target="_blank" rel="noopener noreferrer">derechos y atribución</a>.</div></div>
+ </aside>
+ <aside id="detail" class="glass"></aside>
 <section id="timeline" class="glass"><div class="timeline-head"><span class="section" style="margin:0">Línea temporal</span><div class="timeline-meta"><div id="year" class="year">Cargando…</div><div id="local-clock" class="local-clock">Hora local…</div><div id="local-place" class="local-place">Detectando región por IP…</div></div></div><input id="time" type="range" min="-1600" max="2026" value="2026"><div class="hint">El control filtra por año; aún no hay archivo histórico integrado</div></section>
 <div id="foot">USGS · Wikipedia · Visualización experimental</div><div id="toast"></div>
 <script src="https://unpkg.com/globe.gl@2"></script>
@@ -55,7 +65,27 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let globe,refreshTimer;
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
 function visible(){return [...S.base,...(S.layers.has('TIERRA')?S.explored:[])].filter(n=>S.layers.has(n.elemento)&&(S.source==='all'||n.fuente_id===S.source))}
-function draw(){if(globe)globe.pointsData(visible())}
+function draw(){if(globe)globe.pointsData(visible());renderLiveFeed()}
+function localMonthDay(){const d=new Date();return {key:String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0'),label:new Intl.DateTimeFormat('es-MX',{dateStyle:'full'}).format(d)}}
+let historyKey=null;
+async function loadHistory(force=false){
+ const local=localMonthDay();
+ $('discover-date').textContent=local.label+' · fecha del dispositivo';
+ if(!force&&historyKey===local.key)return;
+ historyKey=local.key;
+ $('history-feed').textContent='Consultando efemérides…';
+ try{
+  const r=await fetch('/api/efemerides?fecha='+encodeURIComponent(local.key),{cache:'default'});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const data=await r.json(),events=data.eventos||[];
+  $('history-feed').innerHTML=events.length?events.map(ev=>'<article class="feed-item"><strong>'+esc(ev.anio||'Fecha no indicada')+'</strong><p>'+esc(ev.descripcion)+'</p><a href="'+esc(ev.url)+'" target="_blank" rel="noopener noreferrer">Leer artículo · '+esc(ev.titulo)+' ↗</a></article>').join(''):'No hay efemérides disponibles para esta fecha.';
+ }catch(e){$('history-feed').textContent='Efemérides no disponibles en este momento.';historyKey=null}
+}
+function renderLiveFeed(){
+ const host=$('live-feed');if(!host)return;
+ const events=S.base.filter(n=>n.elemento==='AGUA').sort((a,b)=>(b.meta?.time_ms||0)-(a.meta?.time_ms||0)).slice(0,4);
+ host.innerHTML=events.length?events.map(n=>'<article class="feed-item"><strong>'+esc(n.meta?.mag==null?'Magnitud no indicada':'M '+n.meta.mag)+' · '+esc(n.titulo.replace(/^M[^·]+·\\s*/,''))+'</strong><p>'+esc(n.meta?.time_ms?new Date(n.meta.time_ms).toLocaleString('es-MX'):'Fecha no indicada')+'</p><a href="'+esc(n.url||'#')+'" target="_blank" rel="noopener noreferrer">Registro USGS ↗</a></article>').join(''):'No hay eventos en el feed de las últimas 24 horas, o USGS no responde.';
+}
 function showDetail(n){
  const p=n.procedencia||{},d=$('detail');d.style.display='block';
  const row=(k,v)=>'<div class="detail-row"><b>'+k+'</b>'+esc(v||'No especificado')+'</div>';
@@ -97,7 +127,7 @@ if(typeof Globe==='function'){
  $('rotate').onclick=()=>{S.rotating=!S.rotating;globe.controls().autoRotate=S.rotating;$('rotate').textContent=S.rotating?'Pausa giro':'Reanudar giro'};
  $('clear').onclick=()=>{S.explored=[];draw();notify('Exploración local limpiada')};
  $('time').oninput=e=>{S.year=+e.target.value;$('year').textContent=yearLabel(S.year)+(S.year>=S.present?' · ACTUAL':'');clearTimeout(refreshTimer);refreshTimer=setTimeout(load,260)};
- (async()=>{fetch('/api/clock',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('clock '+r.status);return r.json()}).then(startLocalClock).catch(()=>startLocalClock({source:'device'}));const r=await fetch('/api/config');if(!r.ok)throw Error('config '+r.status);const c=await r.json();S.present=c.presente;S.year=c.presente;$('time').max=c.presente;$('time').value=c.presente;$('year').textContent=c.presente+' · ACTUAL';await load();setInterval(()=>{if(S.year>=S.present&&S.layers.has('AGUA'))load()},60000)})().catch(e=>$('status').textContent='Error de inicio: '+e.message);
+ (async()=>{fetch('/api/clock',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('clock '+r.status);return r.json()}).then(startLocalClock).catch(()=>startLocalClock({source:'device'}));const r=await fetch('/api/config');if(!r.ok)throw Error('config '+r.status);const c=await r.json();S.present=c.presente;S.year=c.presente;$('time').max=c.presente;$('time').value=c.presente;$('year').textContent=c.presente+' · ACTUAL';await load();await loadHistory(true);setInterval(()=>{if(S.year>=S.present&&S.layers.has('AGUA'))load();const today=localMonthDay().key;if(today!==historyKey)loadHistory(true)},60000)})().catch(e=>$('status').textContent='Error de inicio: '+e.message);
 }else{$('status').textContent='Globe.gl no está disponible. Comprueba tu conexión.'}
 </script>
 </body></html>
