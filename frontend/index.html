@@ -20,7 +20,7 @@ select,button{font:inherit;color:var(--text);background:#102333;border:1px solid
 select{width:100%;margin-top:7px;font-size:12px}button{cursor:pointer;transition:.18s ease}button:hover{border-color:#62d4e8aa;background:#153246}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .actions{display:flex;gap:7px;margin-top:12px}.actions button{flex:1;font-size:11px}
 #timeline{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:3;width:min(620px,calc(100% - 40px));padding:13px 17px}
-.timeline-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.year{font-size:18px;font-weight:650}.hint{font-size:11px;color:var(--muted)}
+.timeline-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.year{font-size:18px;font-weight:650}.timeline-meta{text-align:right;min-width:0}.local-clock{font-size:11px;color:var(--cyan);font-variant-numeric:tabular-nums;white-space:nowrap}.local-place{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}.hint{font-size:11px;color:var(--muted)}
 #time{width:100%;accent-color:var(--cyan)}#detail{position:absolute;right:20px;top:76px;z-index:4;width:min(310px,calc(100% - 40px));padding:17px;display:none;max-height:70vh;overflow:auto}
 #detail h2{font-size:17px;margin:10px 0}.detail-row{margin:9px 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.detail-row b{color:var(--text);display:block;font-size:10px;text-transform:uppercase;letter-spacing:.1em;margin-bottom:2px}a{color:var(--cyan)}
 #foot{position:absolute;bottom:24px;left:20px;z-index:2;font-size:10px;color:#7890a2;pointer-events:none}
@@ -43,12 +43,12 @@ select{width:100%;margin-top:7px;font-size:12px}button{cursor:pointer;transition
   <div class="actions"><button id="rotate">Pausa giro</button><button id="clear">Limpiar exploración</button></div>
 </section>
 <aside id="detail" class="glass"></aside>
-<section id="timeline" class="glass"><div class="timeline-head"><span class="section" style="margin:0">Línea temporal</span><span id="year" class="year">Cargando…</span></div><input id="time" type="range" min="-1600" max="2026" value="2026"><div class="hint">El control filtra por año; aún no hay archivo histórico integrado</div></section>
+<section id="timeline" class="glass"><div class="timeline-head"><span class="section" style="margin:0">Línea temporal</span><div class="timeline-meta"><div id="year" class="year">Cargando…</div><div id="local-clock" class="local-clock">Hora local…</div><div id="local-place" class="local-place">Detectando región por IP…</div></div></div><input id="time" type="range" min="-1600" max="2026" value="2026"><div class="hint">El control filtra por año; aún no hay archivo histórico integrado</div></section>
 <div id="foot">USGS · Wikipedia · Visualización experimental</div><div id="toast"></div>
 <script src="https://unpkg.com/globe.gl@2"></script>
 <script>
 const $=id=>document.getElementById(id), COLORS={TIERRA:'#d9b77b',AGUA:'#62d4e8',FUEGO:'#ff805f',AIRE:'#b5d8ef'};
-const S={year:2026,present:2026,layers:new Set(['TIERRA','AGUA']),base:[],explored:[],source:'all',rotating:true};
+let clockZone=null,clockTimer=null;\nfunction startLocalClock(info){clockZone=info.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';const place=[info.city,info.country].filter(Boolean).join(', ');$('local-place').textContent=place?place+' · '+clockZone:clockZone+(info.source==='device'?' · zona del dispositivo':'');const tick=()=>{const now=new Date();try{$('local-clock').textContent=new Intl.DateTimeFormat('es-MX',{timeZone:clockZone,dateStyle:'medium',timeStyle:'medium',hourCycle:'h23'}).format(now)}catch{$('local-clock').textContent=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'medium',hourCycle:'h23'}).format(now)}};tick();if(clockTimer)clearInterval(clockTimer);clockTimer=setInterval(tick,1000)}\nconst S={year:2026,present:2026,layers:new Set(['TIERRA','AGUA']),base:[],explored:[],source:'all',rotating:true};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let globe,refreshTimer;
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
@@ -95,7 +95,7 @@ if(typeof Globe==='function'){
  $('rotate').onclick=()=>{S.rotating=!S.rotating;globe.controls().autoRotate=S.rotating;$('rotate').textContent=S.rotating?'Pausa giro':'Reanudar giro'};
  $('clear').onclick=()=>{S.explored=[];draw();notify('Exploración local limpiada')};
  $('time').oninput=e=>{S.year=+e.target.value;$('year').textContent=yearLabel(S.year)+(S.year>=S.present?' · ACTUAL':'');clearTimeout(refreshTimer);refreshTimer=setTimeout(load,260)};
- (async()=>{const r=await fetch('/api/config');if(!r.ok)throw Error('config '+r.status);const c=await r.json();S.present=c.presente;S.year=c.presente;$('time').max=c.presente;$('time').value=c.presente;$('year').textContent=c.presente+' · ACTUAL';await load();setInterval(()=>{if(S.year>=S.present&&S.layers.has('AGUA'))load()},60000)})().catch(e=>$('status').textContent='Error de inicio: '+e.message);
+ (async()=>{fetch('/api/clock',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('clock '+r.status);return r.json()}).then(startLocalClock).catch(()=>startLocalClock({source:'device'}));const r=await fetch('/api/config');if(!r.ok)throw Error('config '+r.status);const c=await r.json();S.present=c.presente;S.year=c.presente;$('time').max=c.presente;$('time').value=c.presente;$('year').textContent=c.presente+' · ACTUAL';await load();setInterval(()=>{if(S.year>=S.present&&S.layers.has('AGUA'))load()},60000)})().catch(e=>$('status').textContent='Error de inicio: '+e.message);
 }else{$('status').textContent='Globe.gl no está disponible. Comprueba tu conexión.'}
 </script>
 </body></html>
