@@ -171,6 +171,37 @@ async def usgs_nodos():
             continue
     return out,"ok"
 
+async def efemerides_wikipedia(month: int, day: int):
+    """Efemérides globales; caché por día/mes, no por visitante."""
+    url = f"https://api.wikimedia.org/feed/v1/wikipedia/es/onthisday/all/{month:02d}/{day:02d}"
+    try:
+        data = await get_cacheado(f"wiki-onthisday:{month:02d}:{day:02d}", 86400, url)
+    except Exception as exc:
+        log.warning("Efemérides Wikipedia no disponibles: %s", exc)
+        raise HTTPException(502, "Efemérides no disponibles") from exc
+    from urllib.parse import quote
+    events = []
+    for item in data.get("events", [])[:8]:
+        pages = item.get("pages") or []
+        page = pages[0] if pages else {}
+        page_url = ((page.get("content_urls") or {}).get("desktop") or {}).get("page")
+        if not page_url and page.get("title"):
+            page_url = "https://es.wikipedia.org/wiki/" + quote(page["title"].replace(" ", "_"))
+        if not item.get("text") or not page_url:
+            continue
+        events.append({
+            "anio": item.get("year"),
+            "descripcion": item["text"],
+            "titulo": page.get("normalizedtitle") or page.get("title") or "Artículo relacionado",
+            "url": page_url,
+            "fuente": "Wikipedia en español",
+            "licencia": "CC BY-SA 4.0",
+            "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.es",
+            "atribucion": "Wikipedia en español; contenido bajo CC BY-SA 4.0. Consulta el artículo original y su historial de autores.",
+        })
+    return events
+
+
 async def explorar_wiki(lat,lon,radio):
     params={"action":"query","list":"geosearch","gscoord":f"{lat}|{lon}","gsradius":max(10,min(radio,10000)),"gslimit":20,"format":"json"}
     try: data=await get_cacheado(f"wiki:{lat:.2f}:{lon:.2f}:{radio}",86400,"https://es.wikipedia.org/w/api.php",params)
@@ -200,6 +231,25 @@ def clock(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store, max-age=0"
     return {"timezone": timezone, "city": unquote(city) if city else None,
             "country": country, "region": region, "source": "ip" if timezone else "device"}
+
+@app.get("/api/efemerides")
+async def efemerides(fecha: str = Query(..., pattern=r"^\\d{2}/\\d{2}$")):
+    """Efemérides globales del día/mes local enviado por el navegador."""
+    try:
+        month, day = (int(part) for part in fecha.split("/"))
+        date(2000, month, day)
+    except (ValueError, TypeError):
+        raise HTTPException(400, "Fecha inválida; usa MM/DD")
+    return {
+        "fecha": f"{month:02d}/{day:02d}",
+        "alcance": "global",
+        "eventos": await efemerides_wikipedia(month, day),
+        "fuente_id": "wikipedia-onthisday",
+        "licencia": "CC BY-SA 4.0",
+        "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.es",
+        "atribucion": "Wikipedia en español; contenido bajo CC BY-SA 4.0.",
+    }
+
 
 @app.get("/api/config")
 def config():
