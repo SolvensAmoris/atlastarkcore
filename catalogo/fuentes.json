@@ -18,7 +18,10 @@
       "politica_licencia_registro": "atribucion",
       "campo_licencia": "USGS public domain; attribution requested",
       "verificacion": "confirmada",
-      "notas": "Feed GeoJSON consumido por el backend. Coordenadas pertenecen a cada evento."
+      "notas": "Feed GeoJSON consumido por el backend. Coordenadas pertenecen a cada evento.",
+      "licencia_datos": "dominio_publico_eeuu",
+      "atribucion": "Credit: U.S. Geological Survey",
+      "licencia_url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
     },
     {
       "id": "loc-gov",
