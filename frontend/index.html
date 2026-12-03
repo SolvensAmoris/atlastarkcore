@@ -82,7 +82,7 @@ async function explore(lat,lon){
  try{
   const r=await fetch('/api/explorar?lat='+lat+'&lon='+lon+'&radio=10000');if(!r.ok)throw Error('HTTP '+r.status);
   const data=await r.json(),seen=new Set(S.explored.map(n=>n.id));
-  S.explored.push(...(data.nodos||[]).filter(n=>!seen.has(n.id)));draw();
+  S.explored.push(...(data.nodos||[]).filter(n=>!seen.has(n.id)));refreshSources();draw();
   $('status').textContent=S.explored.length+' lugares explorados · Wikipedia';notify((data.nodos||[]).length+' resultados alrededor del punto');
  }catch(e){notify('Wikipedia no disponible: '+e.message)}
 }
