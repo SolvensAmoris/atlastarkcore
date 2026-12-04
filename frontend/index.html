@@ -7,7 +7,7 @@
 <style>
 :root{color-scheme:dark;--bg:#07111b;--panel:rgba(9,20,31,.88);--line:rgba(157,190,211,.16);--muted:#8da4b5;--text:#e7f0f5;--cyan:#62d4e8;--gold:#d9b77b}
 *{box-sizing:border-box}html,body,#globe{margin:0;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#102638 0,#07111b 65%);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,sans-serif}
-#globe{position:absolute;inset:0}.glass{background:var(--panel);border:1px solid var(--line);box-shadow:0 16px 50px #0006;backdrop-filter:blur(16px);border-radius:16px}
+#globe{position:absolute;inset:0}#globe .cesium-viewer,#globe .cesium-widget,#globe canvas{width:100%;height:100%}#globe .cesium-viewer-bottom{z-index:2}.glass{background:var(--panel);border:1px solid var(--line);box-shadow:0 16px 50px #0006;backdrop-filter:blur(16px);border-radius:16px}
 #top{position:absolute;top:18px;left:20px;z-index:3;padding:13px 16px;min-width:240px}
 .brand{font-size:11px;letter-spacing:.2em;color:var(--cyan);text-transform:uppercase}.title{font-size:20px;font-weight:650;letter-spacing:-.04em;margin:2px 0}.sub{font-size:11px;color:var(--muted)}
 #status{position:absolute;top:20px;right:20px;z-index:3;padding:9px 13px;color:var(--muted);font-size:12px}
@@ -58,17 +58,19 @@ select{width:100%;margin-top:7px;font-size:12px}button{cursor:pointer;transition
  <aside id="detail" class="glass"></aside>
 <section id="timeline" class="glass"><div class="timeline-head"><span class="section" style="margin:0">Línea temporal</span><div class="timeline-meta"><div id="year" class="year">Cargando…</div><div id="local-clock" class="local-clock">Hora local…</div><div id="local-place" class="local-place">Detectando región por IP…</div></div></div><input id="time" type="range" min="-1600" max="2026" value="2026"><div class="hint">El control filtra los datos disponibles; no existe todavía un archivo histórico continuo. FUEGO y AIRE aún no tienen fuentes conectadas.</div></section>
 <div id="foot">USGS · Wikipedia · Visualización experimental · Desarrollado por StarkCore Labs.</div><div id="toast"></div>
-<script src="https://unpkg.com/globe.gl@2"></script>
+<link href="https://cesium.com/downloads/cesiumjs/releases/1.138/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+<script>window.CESIUM_BASE_URL="https://cesium.com/downloads/cesiumjs/releases/1.138/Build/Cesium/";</script>
+<script src="https://cesium.com/downloads/cesiumjs/releases/1.138/Build/Cesium/Cesium.js"></script>
 <script>
 const $=id=>document.getElementById(id), COLORS={TIERRA:'#d9b77b',AGUA:'#62d4e8',FUEGO:'#ff805f',AIRE:'#b5d8ef'};
 let clockZone=null,clockTimer=null;
 function startLocalClock(info){clockZone=info.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';const place=[info.city,info.country].filter(Boolean).join(', ');$('local-place').textContent=place?place+' · '+clockZone:clockZone+(info.source==='device'?' · zona del dispositivo':'');const tick=()=>{const now=new Date();try{$('local-clock').textContent=new Intl.DateTimeFormat('es-MX',{timeZone:clockZone,dateStyle:'medium',timeStyle:'medium',hourCycle:'h23'}).format(now)}catch{$('local-clock').textContent=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'medium',hourCycle:'h23'}).format(now)}};tick();if(clockTimer)clearInterval(clockTimer);clockTimer=setInterval(tick,1000)}
 const S={year:2026,present:2026,layers:new Set(['TIERRA','AGUA']),base:[],explored:[],source:'all',rotating:true};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let globe,refreshTimer;
+let viewer,refreshTimer,entityRevision=0,atlasEntityIds=[];
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
 function visible(){return [...S.base,...(S.layers.has('TIERRA')?S.explored:[])].filter(n=>S.layers.has(n.elemento)&&(S.source==='all'||n.fuente_id===S.source))}
-function draw(){if(globe)globe.pointsData(visible());renderLiveFeed()}
+function draw(){if(viewer)syncGlobeEntities(visible());renderLiveFeed()}
 function localMonthDay(){const d=new Date();return {key:String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0'),label:new Intl.DateTimeFormat('es-MX',{dateStyle:'full'}).format(d)}}
 let historyKey=null;
 async function loadHistory(force=false){
@@ -123,12 +125,78 @@ async function explore(lat,lon){
   $('status').textContent=S.explored.length+' lugares explorados · Wikipedia';notify((data.nodos||[]).length+' resultados alrededor del punto');
  }catch(e){notify('Wikipedia no disponible: '+e.message)}
 }
-if(typeof Globe==='function'){
- globe=Globe()($('globe')).globeImageUrl('https://unpkg.com/three-globe/example/img/earth-night.jpg').backgroundImageUrl('https://unpkg.com/three-globe/example/img/night-sky.png').pointLat('lat').pointLng('lon').pointColor(n=>COLORS[n.elemento]||'#fff').pointAltitude(n=>n.elemento==='AGUA'?.028:.014).pointRadius(n=>n.elemento==='AGUA'?Math.min(.72,.34+Math.max(0,Number(n.meta?.mag)||0)*.10):.17).pointResolution(12).pointLabel(n=>'<b>'+esc(n.titulo)+'</b><br>'+esc(n.elemento)+(n.meta?.mag!=null?'<br>Magnitud '+esc(n.meta.mag):'')).onPointClick((point,event)=>{if(event&&event.stopPropagation)event.stopPropagation();showDetail(point)}).onGlobeClick(({lat,lng})=>explore(lat,lng));
- globe.controls().autoRotate=true;globe.controls().autoRotateSpeed=.32;
+
+async function syncGlobeEntities(nodes){
+ if(!viewer)return;
+ const revision=++entityRevision;
+ for(const id of atlasEntityIds)viewer.entities.removeById(id);
+ atlasEntityIds=[];
+ const valid=nodes.filter(n=>Number.isFinite(Number(n.lat))&&Number.isFinite(Number(n.lon)));
+ let heights=valid.map(()=>0);
+ try{
+  const positions=valid.map(n=>Cesium.Cartographic.fromDegrees(Number(n.lon),Number(n.lat)));
+  const sampled=await Cesium.sampleTerrainMostDetailed(viewer.terrainProvider,positions);
+  heights=sampled.map(p=>Number.isFinite(p.height)?p.height:0);
+ }catch(e){/* La esfera sigue siendo visible aunque el muestreo de elevación falle. */}
+ if(revision!==entityRevision)return;
+ valid.forEach((n,i)=>{
+  const mag=Math.max(0,Number(n.meta?.mag)||0);
+  const radius=n.elemento==='AGUA'?Math.min(26000,Math.max(6500,3500+mag*1800)):8500;
+  const id='atlas-'+String(n.id||i);
+  const color=Cesium.Color.fromCssColorString(COLORS[n.elemento]||'#ffffff');
+  viewer.entities.add({
+   id,
+   position:Cesium.Cartesian3.fromDegrees(Number(n.lon),Number(n.lat),Math.max(0,heights[i])+radius),
+   ellipsoid:{radii:new Cesium.Cartesian3(radius,radius,radius),material:color.withAlpha(.94),outline:true,outlineColor:color.withAlpha(1)},
+   properties:{atlasNode:true,node:n}
+  });
+  atlasEntityIds.push(id);
+ });
+}
+async function initCesium(){
+ $('status').textContent='Iniciando CesiumJS…';
+ const tr=await fetch('/api/cesium-token',{cache:'no-store'});
+ if(!tr.ok)throw Error(tr.status===503?'Falta configurar CESIUM_ION_TOKEN en Vercel':'No se pudo obtener la credencial de Cesium');
+ const td=await tr.json();
+ if(!td.accessToken)throw Error('Cesium ion no devolvió un token válido');
+ Cesium.Ion.defaultAccessToken=td.accessToken;
+ viewer=new Cesium.Viewer('globe',{
+  animation:false,timeline:false,baseLayer:false,terrainProvider:new Cesium.EllipsoidTerrainProvider(),
+  geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,
+  fullscreenButton:false,infoBox:false,selectionIndicator:false,baseLayerPicker:false,
+  shouldAnimate:true
+ });
+ viewer.scene.backgroundColor=Cesium.Color.fromCssColorString('#07111b');
+ viewer.scene.globe.baseColor=Cesium.Color.fromCssColorString('#102638');
+ viewer.scene.globe.enableLighting=true;
+ viewer.scene.globe.showGroundAtmosphere=true;
+ viewer.scene.screenSpaceCameraController.minimumZoomDistance=120;
+ viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(-103,25,27000000),orientation:{heading:0,pitch:Cesium.Math.toRadians(-90),roll:0}});
+ $('status').textContent='Cargando imágenes satelitales y terreno 3D…';
+ const [terrain,imagery]=await Promise.all([
+  Cesium.createWorldTerrainAsync({requestVertexNormals:true,requestWaterMask:true}),
+  Cesium.createWorldImageryAsync({style:Cesium.IonWorldImageryStyle.AERIAL})
+ ]);
+ viewer.terrainProvider=terrain;
+ viewer.imageryLayers.addImageryProvider(imagery);
+ viewer.scene.globe.depthTestAgainstTerrain=true;
+ viewer.clock.onTick.addEventListener(()=>{if(S.rotating)viewer.camera.rotate(Cesium.Cartesian3.UNIT_Z,0.000012)});
+ const handler=new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+ handler.setInputAction(movement=>{
+  const picked=viewer.scene.pick(movement.position);
+  const entity=picked&&picked.id;
+  if(entity&&entity.properties&&entity.properties.atlasNode&&entity.properties.atlasNode.getValue()){
+   const node=entity.properties.node.getValue();showDetail(node);return;
+  }
+  const cartesian=viewer.camera.pickEllipsoid(movement.position,viewer.scene.globe.ellipsoid);
+  if(cartesian){
+   const c=Cesium.Cartographic.fromCartesian(cartesian);
+   explore(Cesium.Math.toDegrees(c.latitude),Cesium.Math.toDegrees(c.longitude));
+  }
+ },Cesium.ScreenSpaceEventType.LEFT_CLICK);
  Object.entries({terra:'TIERRA',agua:'AGUA',fuego:'FUEGO',aire:'AIRE'}).forEach(([id,layer])=>$(id).addEventListener('change',e=>{e.target.checked?S.layers.add(layer):S.layers.delete(layer);if(layer==='TIERRA'&&!e.target.checked)S.explored=[];load()}));
  $('source').onchange=e=>{S.source=e.target.value;draw()};
- $('rotate').onclick=()=>{S.rotating=!S.rotating;globe.controls().autoRotate=S.rotating;$('rotate').textContent=S.rotating?'Pausa giro':'Reanudar giro'};
+ $('rotate').onclick=()=>{S.rotating=!S.rotating;$('rotate').textContent=S.rotating?'Pausa giro':'Reanudar giro'};
  $('clear').onclick=()=>{S.explored=[];draw();notify('Exploración local limpiada')};
  $('history-search').onclick=async()=>{
   const from=Number($('history-from').value),to=Number($('history-to').value),host=$('historical-feed');
@@ -139,7 +207,16 @@ if(typeof Globe==='function'){
   }catch(e){host.textContent='Consulta no disponible: '+e.message}finally{$('history-search').disabled=false}
  };
  $('time').oninput=e=>{S.year=+e.target.value;$('year').textContent=yearLabel(S.year)+(S.year>=S.present?' · ACTUAL':'');clearTimeout(refreshTimer);refreshTimer=setTimeout(load,260)};
- (async()=>{fetch('/api/clock',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('clock '+r.status);return r.json()}).then(startLocalClock).catch(()=>startLocalClock({source:'device'}));const r=await fetch('/api/config');if(!r.ok)throw Error('config '+r.status);const c=await r.json();S.present=c.presente;S.year=c.presente;$('time').max=c.presente;$('time').value=c.presente;$('year').textContent=c.presente+' · ACTUAL';await load();await loadHistory(true);setInterval(()=>{if(S.year>=S.present&&S.layers.has('AGUA'))load();const today=localMonthDay().key;if(today!==historyKey)loadHistory(true)},60000)})().catch(e=>$('status').textContent='Error de inicio: '+e.message);
-}else{$('status').textContent='Globe.gl no está disponible. Comprueba tu conexión.'}
+ (async()=>{
+  fetch('/api/clock',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('clock '+r.status);return r.json()}).then(startLocalClock).catch(()=>startLocalClock({source:'device'}));
+  const r=await fetch('/api/config');if(!r.ok)throw Error('config '+r.status);const c=await r.json();
+  S.present=c.presente;S.year=c.presente;$('time').max=c.presente;$('time').value=c.presente;$('year').textContent=c.presente+' · ACTUAL';
+  await load();await loadHistory(true);
+  setInterval(()=>{if(S.year>=S.present&&S.layers.has('AGUA'))load();const today=localMonthDay().key;if(today!==historyKey)loadHistory(true)},60000);
+  $('status').textContent='Atlas activo · terreno 3D e imágenes satelitales';
+ })();
+}
+initCesium().catch(e=>{$('status').textContent='Cesium no disponible: '+e.message;console.error('Cesium init failed',e)});
+
 </script>
 </body></html>
