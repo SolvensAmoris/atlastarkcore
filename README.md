@@ -69,7 +69,9 @@ Antes de iniciar, configura `CESIUM_ION_TOKEN` en el entorno local (`export CESI
 - Los eventos USGS pueden actualizarse o revisarse después de su publicación.
 - Los resultados de Wikipedia son exploración geográfica, no validación independiente de cada afirmación del artículo.
 - La etiqueta de evidencia describe el tipo de registro; no valida por sí sola su contenido.
-- CesiumJS, Cesium ion, NASA GIBS y Natural Earth son recursos externos; su disponibilidad y cobertura no dependen de este proyecto.\n- Las luces nocturnas VIIRS Black Marble usadas por NASA GIBS son un compuesto histórico (2012/2016), no una medición en tiempo real. El terminador día/noche sí cambia con el reloj actual.\n- El token de Cesium ion se almacena como variable sensible `CESIUM_ION_TOKEN` en Vercel, pero CesiumJS necesita usarlo desde el navegador. Por tanto, no es un secreto una vez entregado al cliente: debe ser de privilegios mínimos y restringirse por dominio en Cesium ion. No lo publiques en el repositorio ni en documentación.
+- CesiumJS, Cesium ion, NASA GIBS y Natural Earth son recursos externos; su disponibilidad y cobertura no dependen de este proyecto.
+- Las luces nocturnas VIIRS Black Marble usadas por NASA GIBS son un compuesto histórico (2012/2016), no una medición en tiempo real. El terminador día/noche sí cambia con el reloj actual.
+- El token de Cesium ion se almacena como variable sensible `CESIUM_ION_TOKEN` en Vercel, pero CesiumJS necesita usarlo desde el navegador. Por tanto, no es un secreto una vez entregado al cliente: debe ser de privilegios mínimos y restringirse por dominio en Cesium ion. No lo publiques en el repositorio ni en documentación.
 
 ## Demo
 
