@@ -282,8 +282,9 @@ async def consultar_wikidata_eventos(desde: int, hasta: int, limite: int):
             raise HTTPException(502, "No fue posible consultar Wikidata") from exc
 
     import re
+    bindings = data.get("results", {}).get("bindings", [])
     results = []
-    for row in data.get("results", {}).get("bindings", []):
+    for row in bindings:
         item_uri = row.get("item", {}).get("value", "")
         coord = row.get("coord", {}).get("value", "")
         match = re.search(r"Point\(\s*([-+0-9.]+)\s+([-+0-9.]+)\s*\)", coord)
@@ -311,7 +312,7 @@ async def consultar_wikidata_eventos(desde: int, hasta: int, limite: int):
             })
         except (TypeError, ValueError):
             continue
-    return results
+    return {"eventos": results, "filas_recibidas": len(bindings)}
 
 
 @app.get("/api/historia")
@@ -323,10 +324,12 @@ async def historia(desde: int = Query(1900, ge=1, le=PRESENTE),
         raise HTTPException(400, "El año final debe ser igual o posterior al inicial")
     if hasta - desde > 100:
         raise HTTPException(400, "El intervalo máximo de consulta es de 100 años")
-    eventos = await consultar_wikidata_eventos(desde, hasta, limite)
+    consulta = await consultar_wikidata_eventos(desde, hasta, limite)
+    eventos = consulta["eventos"]
     return {"desde": desde, "hasta": hasta, "alcance": "global",
             "fuente_id": "wikidata-events",
             "criterios": ["P31 = evento o subtipo de evento (Q1656682)", "P585 = punto en el tiempo o P580 = inicio", "P625 = coordenadas directas o del lugar asociado mediante P276"],
+            "filas_recibidas": consulta["filas_recibidas"],
             "total": len(eventos), "eventos": eventos}
 
 
