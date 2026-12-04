@@ -5,7 +5,7 @@ Atlas geográfico experimental con cuatro capas: TIERRA, AGUA, FUEGO y AIRE. El 
 ## Estado actual
 
 - **AGUA:** sismos recientes del feed GeoJSON diario de USGS, consultados en vivo. Es la única capa con eventos integrados en el globo.
-- **TIERRA:** exploración geográfica de artículos de Wikipedia alrededor de un punto. Los resultados son consultas externas, no nodos del catálogo ni observaciones físicas verificadas.
+- **TIERRA:** no tiene nodos precargados. Al tocar el mapa se consulta Wikipedia geosearch alrededor del punto; también puede consultarse Wikidata desde Memoria del mundo. Los resultados son referencias geográficas dinámicas, no observaciones físicas verificadas.
 - **FUEGO y AIRE:** sin datos geográficos integrados.
 - **Nodos estáticos:** ninguno. La semilla `SEED` está vacía; no se incorporan anclas hasta disponer de procedencia geográfica independiente.
 
@@ -24,6 +24,8 @@ Atlas geográfico experimental con cuatro capas: TIERRA, AGUA, FUEGO y AIRE. El 
 - **Entrada de Vercel:** `api/index.py`, que importa `backend.app:app`.
 - **Fuentes de datos:** USGS Earthquake GeoJSON, Wikipedia geosearch, Natural Earth (fronteras administrativas y localidades pobladas) y NASA GIBS (luces nocturnas VIIRS Black Marble).
 - **Iluminación:** Cesium calcula la posición solar usando el reloj del sistema en UTC. La zona horaria local se usa únicamente para mostrar la hora al visitante.
+- **Marcadores:** los nodos se actualizan sin borrar la capa anterior ni muestrear elevación de cientos de coordenadas. Los puntos se anclan relativamente al terreno; los puntos de pantalla siguen visibles a escala global y las esferas 3D aparecen al acercar. Esto evita una espera de `sampleTerrainMostDetailed` por cada refresco.
+- **Nitidez y rendimiento:** resolución de render escalada moderadamente (1.15 en móvil y 1.25 en pantallas mayores) y `maximumScreenSpaceError=1.6`. Black Marble se oculta por debajo de 2.500 km de altura porque su compuesto VIIRS 2016 es global y de resolución limitada.
 - **Buscador de zona:** búsqueda puntual por nombre mediante `/api/zonas`, con Nominatim de OpenStreetMap, caché temporal, control de frecuencia y atribución visible. No implementa autocompletado.
 - **Contexto geográfico progresivo:** fronteras nacionales Natural Earth Admin 0 visibles desde el inicio; fronteras estatales/provinciales Admin 1 se descargan al acercar el mapa por debajo de 6.500 km; las localidades pobladas se descargan por debajo de 4.500 km. La etiqueta central cambia por escala: país, estado/provincia y localidad cercana. Las localidades se buscan dentro de 100 km y pueden mostrarse como referencia aproximada. No equivale a una delimitación municipal oficial. Natural Earth 1:50m es cartografía generalizada, no un límite jurídico ni una base catastral.
 - **Persistencia:** SQLite en `/tmp/atlastarkcore-atlas.db`. En Vercel, `/tmp` es efímero.
@@ -73,6 +75,7 @@ Antes de iniciar, configura `CESIUM_ION_TOKEN` en el entorno local (`export CESI
 - La etiqueta de evidencia describe el tipo de registro; no valida por sí sola su contenido.
 - CesiumJS, Cesium ion, NASA GIBS, Natural Earth y Nominatim son recursos externos; su disponibilidad y cobertura no dependen de este proyecto.
 - La carga progresiva reduce el trabajo inicial: las fronteras estatales y las localidades no se descargan hasta acercar el mapa. Los archivos Natural Earth se cargan completos cuando se alcanza ese nivel; todavía no hay teselas vectoriales ni filtrado por viewport.
+- La capa inicial contiene los sismos USGS disponibles (variable según el feed). No contiene puntos TIERRA precargados: la semilla está vacía deliberadamente para no presentar sedes institucionales como observaciones. La ausencia de puntos TIERRA no es un fallo del renderizador.
 - Nominatim público tiene capacidad limitada: máximo de una solicitud por segundo por aplicación, exige identificación mediante Referer/User-Agent, atribución y prohíbe el autocompletado. El control de frecuencia y caché implementado es por instancia; si aumenta el tráfico o se despliega con varias instancias simultáneas, debe añadirse un limitador/caché compartido o cambiar a un proveedor propio. Política: https://operations.osmfoundation.org/policies/nominatim/.
 - Las luces nocturnas VIIRS Black Marble usadas por NASA GIBS son un compuesto histórico (2012/2016), no una medición en tiempo real. El terminador día/noche sí cambia con el reloj actual.
 - El token de Cesium ion se almacena como variable sensible `CESIUM_ION_TOKEN` en Vercel, pero CesiumJS necesita usarlo desde el navegador. Por tanto, no es un secreto una vez entregado al cliente: debe ser de privilegios mínimos y restringirse por dominio en Cesium ion. No lo publiques en el repositorio ni en documentación.
