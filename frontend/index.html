@@ -196,8 +196,8 @@ function resolveCenterPlace(lat,lon,height){
   }
  }
  const locality=nearest&&nearest.distance<=100?nearest:null;
- const state=props.name_en||props.name||locality?.state||'';
- const country=countryProps.admin||countryProps.admin_en||countryProps.ADMIN||countryProps.NAME_EN||countryProps.NAME||locality?.country||'';
+ const state=props.name_es||props.name_en||props.name||locality?.state||'';
+ const country=countryProps.NAME_ES||countryProps.admin_es||countryProps.admin||countryProps.admin_en||countryProps.ADMIN||countryProps.NAME_EN||countryProps.NAME||locality?.country||'';
  if(height>12000000)return {localidad:'',estado:'',pais:country};
  if(height>4500000)return {localidad:'',estado:state,pais:country};
  const cityLabel=locality?(locality.distance<=25?locality.name:'Cerca de '+locality.name+' · '+Math.round(locality.distance)+' km'):'';
@@ -239,7 +239,7 @@ function loadDetailedGeography(includeLocalities=false){
   const geo=await response.json();
   cityPoints=(geo.features||[]).filter(f=>f.geometry?.type==='Point').map(f=>({
    lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1],
-   name:f.properties?.name||f.properties?.NAME||f.properties?.name_en||'',
+   name:f.properties?.name_es||f.properties?.NAME_ES||f.properties?.name||f.properties?.NAME||f.properties?.name_en||f.properties?.NAME_EN||'',
    state:f.properties?.adm1name||f.properties?.ADM1NAME||'',
    country:f.properties?.adm0name||f.properties?.ADM0NAME||f.properties?.admin||''
   })).filter(p=>p.name);
