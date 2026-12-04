@@ -1,6 +1,6 @@
 """AtlaStarkcore · Atlas Vivo · MVP v0.1."""
 from __future__ import annotations
-import json, logging, os, sqlite3, time
+import asyncio, json, logging, os, sqlite3, time
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -94,6 +94,9 @@ def visible(n,t):
     return e.anio <= t <= fin
 
 _cache={}
+_reverse_last_request = 0.0
+_reverse_lock = asyncio.Lock()
+
 async def get_cacheado(clave,ttl,url,params=None):
     hit=_cache.get(clave)
     if hit and time.time()-hit[0]<ttl: return hit[1]
@@ -368,22 +371,48 @@ async def efemerides(response: Response, fecha: str = Query(...)):
 @app.get("/api/lugar")
 async def lugar(lat: float = Query(..., ge=-90, le=90),
                 lon: float = Query(..., ge=-180, le=180)):
-    """Nombre del lugar bajo el centro del mapa; no usa la ubicación del visitante."""
+    """Nombre del lugar bajo el centro del mapa mediante Nominatim; no usa GPS del visitante."""
+    global _reverse_last_request
     lat_key, lon_key = round(lat, 2), round(lon, 2)
-    url = "https://api.bigdatacloud.net/data/reverse-geocode-client"
-    try:
-        data = await get_cacheado(
-            f"reverse-place:{lat_key:.2f}:{lon_key:.2f}", 2592000, url,
-            {"latitude": lat_key, "longitude": lon_key, "localityLanguage": "es"}
-        )
-    except Exception as exc:
-        log.warning("Geocodificación inversa no disponible: %s", exc)
-        raise HTTPException(502, "Nombre del lugar no disponible") from exc
+    key = f"reverse-place:{lat_key:.2f}:{lon_key:.2f}"
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < 2592000:
+        data = hit[1]
+    else:
+        # Nominatim exige identificar la aplicación, cachear y respetar como máximo 1 req/s.
+        async with _reverse_lock:
+            hit = _cache.get(key)
+            if hit and time.time() - hit[0] < 2592000:
+                data = hit[1]
+            else:
+                wait = max(0.0, 1.1 - (time.monotonic() - _reverse_last_request))
+                if wait:
+                    await asyncio.sleep(wait)
+                try:
+                    async with httpx.AsyncClient(timeout=12, headers={
+                        **UA, "Accept-Language": "es"
+                    }, follow_redirects=True) as client:
+                        response = await client.get(
+                            "https://nominatim.openstreetmap.org/reverse",
+                            params={"format": "jsonv2", "lat": lat_key, "lon": lon_key,
+                                    "zoom": 10, "addressdetails": 1}
+                        )
+                        response.raise_for_status()
+                        data = response.json()
+                    _reverse_last_request = time.monotonic()
+                    _cache[key] = (time.time(), data)
+                except (httpx.HTTPError, ValueError) as exc:
+                    log.warning("Nominatim no disponible: %s", exc)
+                    raise HTTPException(502, "Nombre del lugar no disponible") from exc
+    address = data.get("address") or {}
+    locality = (address.get("city") or address.get("town") or address.get("village")
+                or address.get("municipality") or address.get("suburb")
+                or address.get("county"))
     return {
-        "localidad": data.get("locality") or data.get("city") or data.get("localityInfo", {}).get("administrative", [{}])[0].get("name"),
-        "estado": data.get("principalSubdivision"),
-        "pais": data.get("countryName"),
-        "fuente": "BigDataCloud reverse geocoding",
+        "localidad": locality,
+        "estado": address.get("state") or address.get("region"),
+        "pais": address.get("country"),
+        "fuente": "OpenStreetMap Nominatim",
     }
 
 
