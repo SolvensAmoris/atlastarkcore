@@ -24,6 +24,7 @@ Atlas geográfico experimental con cuatro capas: TIERRA, AGUA, FUEGO y AIRE. El 
 - **Entrada de Vercel:** `api/index.py`, que importa `backend.app:app`.
 - **Fuentes de datos:** USGS Earthquake GeoJSON, Wikipedia geosearch, Natural Earth (fronteras administrativas y localidades pobladas) y NASA GIBS (luces nocturnas VIIRS Black Marble).
 - **Iluminación:** Cesium calcula la posición solar usando el reloj del sistema en UTC. La zona horaria local se usa únicamente para mostrar la hora al visitante.
+- **Buscador de zona:** búsqueda puntual por nombre mediante `/api/zonas`, con Nominatim de OpenStreetMap, caché temporal, control de frecuencia y atribución visible. No implementa autocompletado.
 - **Contexto geográfico progresivo:** fronteras nacionales Natural Earth Admin 0 visibles desde el inicio; fronteras estatales/provinciales Admin 1 se descargan al acercar el mapa por debajo de 6.500 km; las localidades pobladas se descargan por debajo de 4.500 km. La etiqueta central cambia por escala: país, estado/provincia y localidad cercana. Las localidades se buscan dentro de 100 km y pueden mostrarse como referencia aproximada. No equivale a una delimitación municipal oficial. Natural Earth 1:50m es cartografía generalizada, no un límite jurídico ni una base catastral.
 - **Persistencia:** SQLite en `/tmp/atlastarkcore-atlas.db`. En Vercel, `/tmp` es efímero.
 - **Caché:** memoria por instancia; puede reiniciarse entre invocaciones.
