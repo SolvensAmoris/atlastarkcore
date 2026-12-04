@@ -201,51 +201,53 @@ function resolveCenterPlace(lat,lon,height){
  const cityLabel=locality?(locality.distance<=25?locality.name:'Cerca de '+locality.name+' · '+Math.round(locality.distance)+' km'):'';
  return {localidad:cityLabel,estado:state,pais:country};
 }
+let adminLoadPromise=null,cityLoadPromise=null;
 async function loadAdministrativeBorders(){
- const adminUrl='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_1_states_provinces.geojson';
  const countryUrl='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson';
- const citiesUrl='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_populated_places.geojson';
  try{
-  const adminResponse=await fetch(adminUrl);
-  if(!adminResponse.ok)throw Error('Fronteras HTTP '+adminResponse.status);
-  const adminGeo=await adminResponse.json();
-  adminFeatures=(adminGeo.features||[]).map(f=>({...f,bounds:geometryBounds(f.geometry)}));
-  boundaryDataSource=await Cesium.GeoJsonDataSource.load(adminGeo,{
-   stroke:Cesium.Color.fromCssColorString('#6E8FA8').withAlpha(.42),
-   strokeWidth:1.15,fill:Cesium.Color.TRANSPARENT,clampToGround:true
-  });
-  boundaryDataSource.show=false;
-  if(viewer)viewer.dataSources.add(boundaryDataSource);
-  lastPlaceKey='';scheduleCenterPlace();
- }catch(e){console.warn('No se pudieron cargar las fronteras estatales Natural Earth',e)}
- try{
-  const countryResponse=await fetch(countryUrl);
-  if(!countryResponse.ok)throw Error('Fronteras nacionales HTTP '+countryResponse.status);
-  const countryGeo=await countryResponse.json();
-  countryBoundaryDataSource=await Cesium.GeoJsonDataSource.load(countryGeo,{
+  const response=await fetch(countryUrl);
+  if(!response.ok)throw Error('Fronteras nacionales HTTP '+response.status);
+  const geo=await response.json();
+  countryBoundaryDataSource=await Cesium.GeoJsonDataSource.load(geo,{
    stroke:Cesium.Color.fromCssColorString('#6E8FA8').withAlpha(.55),
    strokeWidth:1.0,fill:Cesium.Color.TRANSPARENT,clampToGround:true
   });
   if(viewer)viewer.dataSources.add(countryBoundaryDataSource);
   countryBoundaryDataSource.show=true;
  }catch(e){console.warn('No se pudieron cargar las fronteras nacionales Natural Earth',e)}
- try{
-  const citiesResponse=await fetch(citiesUrl);
-  if(!citiesResponse.ok)throw Error('Localidades HTTP '+citiesResponse.status);
-  const citiesGeo=await citiesResponse.json();
-  cityPoints=(citiesGeo.features||[]).filter(f=>f.geometry?.type==='Point').map(f=>({
+}
+function loadDetailedGeography(){
+ if(!adminLoadPromise)adminLoadPromise=(async()=>{
+  const url='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_1_states_provinces.geojson';
+  const response=await fetch(url);if(!response.ok)throw Error('Fronteras estatales HTTP '+response.status);
+  const geo=await response.json();
+  adminFeatures=(geo.features||[]).map(f=>({...f,bounds:geometryBounds(f.geometry)}));
+  boundaryDataSource=await Cesium.GeoJsonDataSource.load(geo,{
+   stroke:Cesium.Color.fromCssColorString('#6E8FA8').withAlpha(.42),
+   strokeWidth:1.0,fill:Cesium.Color.TRANSPARENT,clampToGround:true
+  });
+  boundaryDataSource.show=viewer.camera.positionCartographic.height<6500000;
+  viewer.dataSources.add(boundaryDataSource);
+  lastPlaceKey='';scheduleCenterPlace();
+ })().catch(e=>{adminLoadPromise=null;console.warn('Fronteras estatales no disponibles',e)});
+ if(!cityLoadPromise)cityLoadPromise=(async()=>{
+  const url='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_populated_places.geojson';
+  const response=await fetch(url);if(!response.ok)throw Error('Localidades HTTP '+response.status);
+  const geo=await response.json();
+  cityPoints=(geo.features||[]).filter(f=>f.geometry?.type==='Point').map(f=>({
    lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1],
    name:f.properties?.name||f.properties?.NAME||f.properties?.name_en||'',
    state:f.properties?.adm1name||f.properties?.ADM1NAME||'',
    country:f.properties?.adm0name||f.properties?.ADM0NAME||f.properties?.admin||''
   })).filter(p=>p.name);
   lastPlaceKey='';scheduleCenterPlace();
- }catch(e){console.warn('No se pudieron cargar las localidades Natural Earth',e)}
+ })().catch(e=>{cityLoadPromise=null;console.warn('Localidades no disponibles',e)});
 }
 function updateBoundaryVisibility(){
  if(!viewer)return;
  const h=viewer.camera.positionCartographic.height;
- if(countryBoundaryDataSource)countryBoundaryDataSource.show=h<22000000;
+ if(countryBoundaryDataSource)countryBoundaryDataSource.show=true;
+ if(h<6500000)loadDetailedGeography();
  if(boundaryDataSource)boundaryDataSource.show=h<6500000;
 }
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
