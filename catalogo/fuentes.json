@@ -187,6 +187,27 @@
       "campo_licencia": "CC BY-SA 4.0; artículo e historial de autores por registro",
       "verificacion": "confirmada",
       "notas": "Efemérides globales, no geolocalizadas. Se muestran en tarjetas y nunca como puntos del globo. Caché por día/mes; atribución y licencia visibles."
+    },
+    {
+      "id": "wikidata-events",
+      "dominio": "wikidata.org",
+      "elemento": "TIERRA",
+      "descripcion": "Consulta experimental de acontecimientos con fecha y coordenadas estructuradas",
+      "decision_catalogo": "integrar",
+      "estado": "IMPLEMENTADA",
+      "tipo_ubicacion": "sede_o_ancla",
+      "modo": "api_datos",
+      "url_publica": "https://www.wikidata.org/",
+      "endpoint": "https://query-next.wikidata.org/sparql",
+      "requiere_clave": false,
+      "licencia_uso": "verificada",
+      "licencia_datos": "cc0",
+      "atribucion": "Datos estructurados de Wikidata (CC0); atribución voluntaria recomendada.",
+      "licencia_url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "politica_licencia_registro": "atribucion",
+      "campo_licencia": "Datos estructurados CC0; verificar fuentes citadas por cada afirmación",
+      "verificacion": "confirmada",
+      "notas": "Prototipo global. Requiere P31=Q1656682, P585 (fecha) y P625 (coordenadas) en el mismo ítem. Coordenadas de ítem no prueban por sí mismas el sitio exacto del acontecimiento. WDQS v2 QLever."
     }
   ]
 }
