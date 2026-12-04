@@ -77,3 +77,13 @@ def test_efemerides_endpoint_uses_local_date_and_day_cache(monkeypatch):
 def test_efemerides_endpoint_rejects_invalid_local_date():
     response = TestClient(atlas.app).get("/api/efemerides?fecha=13/40")
     assert response.status_code == 400
+
+
+def test_historia_rejects_interval_over_100_years():
+    response = TestClient(atlas.app).get("/api/historia?desde=1800&hasta=2001")
+    assert response.status_code == 400
+
+
+def test_historia_rejects_reversed_interval():
+    response = TestClient(atlas.app).get("/api/historia?desde=1950&hasta=1900")
+    assert response.status_code == 400
