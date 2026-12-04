@@ -62,7 +62,7 @@ body.panels-hidden #top,body.panels-hidden #status,body.panels-hidden #controls,
   <form id="zone-search" role="search"><input id="zone-query" type="search" placeholder="Busca tu zona…" aria-label="Busca tu zona" autocomplete="off"><button type="submit">Ir</button></form>
   <div class="feed-note">Búsqueda puntual · OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL</a></div>
   <p class="section">Capas del atlas</p>
-  <div class="layer"><span class="dot" style="color:#d9b77b;background:#d9b77b"></span><label for="terra">TIERRA</label><input id="terra" type="checkbox" checked><span class="state">explorar</span></div>
+  <div class="layer"><span class="dot" style="color:#d9b77b;background:#d9b77b"></span><label for="terra">TIERRA</label><input id="terra" type="checkbox" checked><span class="state">al tocar el mapa</span></div>
   <div class="layer"><span class="dot" style="color:#6E8FA8;background:#6E8FA8"></span><label for="agua">AGUA</label><input id="agua" type="checkbox" checked><span class="state">en vivo</span></div>
   <div class="layer"><span class="dot" style="color:#ff805f;background:#ff805f"></span><label for="fuego">FUEGO</label><input id="fuego" type="checkbox" disabled aria-label="FUEGO, próximamente"><span class="state">próximamente</span></div>
   <div class="layer"><span class="dot" style="color:#b5d8ef;background:#b5d8ef"></span><label for="aire">AIRE</label><input id="aire" type="checkbox" disabled aria-label="AIRE, próximamente"><span class="state">próximamente</span></div>
@@ -87,7 +87,7 @@ let clockZone=null,clockTimer=null;
 function startLocalClock(info){clockZone=info.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';const place=[info.city,info.country].filter(Boolean).join(', ');$('local-place').textContent=place?place+' · '+clockZone:clockZone+(info.source==='device'?' · zona del dispositivo':'');const tick=()=>{const now=new Date();try{$('local-clock').textContent=new Intl.DateTimeFormat('es-MX',{timeZone:clockZone,dateStyle:'medium',timeStyle:'medium',hourCycle:'h23'}).format(now)}catch{$('local-clock').textContent=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'medium',hourCycle:'h23'}).format(now)}};tick();if(clockTimer)clearInterval(clockTimer);clockTimer=setInterval(tick,1000)}
 const S={year:2026,present:2026,layers:new Set(['TIERRA','AGUA']),base:[],explored:[],source:'all',rotating:true};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let viewer,refreshTimer,entityRevision=0,atlasEntityIds=[];
+let viewer,refreshTimer,atlasEntityIds=[],nightImageryLayer=null;
 let rotationRequested=true,userInteracted=false,tilesPending=1,initialTilesReady=false;
 let panelsManualHidden=false,panelsAutoHidden=false,allowPanelsAtCloseZoom=false,placeTimer=null,lastPlaceKey='';
 let boundaryDataSource=null,countryBoundaryDataSource=null,adminFeatures=[],countryFeatures=[],cityPoints=[];
@@ -253,6 +253,8 @@ function updateBoundaryVisibility(){
  if(countryBoundaryDataSource)countryBoundaryDataSource.show=true;
  if(h<6500000)loadDetailedGeography(h<4500000);
  if(boundaryDataSource)boundaryDataSource.show=h<6500000;
+ // Black Marble is a low-resolution global composite, not local-scale imagery.
+ if(nightImageryLayer)nightImageryLayer.show=h>2500000;
 }
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
 function visible(){return [...S.base,...(S.layers.has('TIERRA')?S.explored:[])].filter(n=>S.layers.has(n.elemento)&&(S.source==='all'||n.fuente_id===S.source))}
@@ -314,32 +316,37 @@ async function explore(lat,lon){
  }catch(e){notify('Wikipedia no disponible: '+e.message)}
 }
 
-async function syncGlobeEntities(nodes){
+function syncGlobeEntities(nodes){
  if(!viewer)return;
- const revision=++entityRevision;
- for(const id of atlasEntityIds)viewer.entities.removeById(id);
- atlasEntityIds=[];
  const valid=nodes.filter(n=>Number.isFinite(Number(n.lat))&&Number.isFinite(Number(n.lon)));
- let heights=valid.map(()=>0);
- try{
-  const positions=valid.map(n=>Cesium.Cartographic.fromDegrees(Number(n.lon),Number(n.lat)));
-  const sampled=await Cesium.sampleTerrainMostDetailed(viewer.terrainProvider,positions);
-  heights=sampled.map(p=>Number.isFinite(p.height)?p.height:0);
- }catch(e){/* La esfera sigue siendo visible aunque el muestreo de elevación falle. */}
- if(revision!==entityRevision)return;
+ const nextIds=new Set();
  valid.forEach((n,i)=>{
   const mag=Math.max(0,Number(n.meta?.mag)||0);
-  const radius=n.elemento==='AGUA'?Math.min(10500,Math.max(2600,1800+mag*650)):3200;
+  const radius=n.elemento==='AGUA'?Math.min(2500,Math.max(1000,900+mag*180)):1200;
   const id='atlas-'+String(n.id||i);
   const color=Cesium.Color.fromCssColorString(COLORS[n.elemento]||'#ffffff');
-  viewer.entities.add({
-   id,
-   position:Cesium.Cartesian3.fromDegrees(Number(n.lon),Number(n.lat),Math.max(0,heights[i])+radius),
-   ellipsoid:{radii:new Cesium.Cartesian3(radius,radius,radius),material:color.withAlpha(.88),outline:false},
-   properties:{atlasNode:true,node:n}
-  });
-  atlasEntityIds.push(id);
+  const position=Cesium.Cartesian3.fromDegrees(Number(n.lon),Number(n.lat),radius);
+  let entity=viewer.entities.getById(id);
+  if(!entity)entity=viewer.entities.add({id});
+  entity.position=position;
+  entity.ellipsoid={
+   radii:new Cesium.Cartesian3(radius,radius,radius),
+   heightReference:Cesium.HeightReference.RELATIVE_TO_GROUND,
+   material:color.withAlpha(.86),outline:false,
+   stackPartitions:12,slicePartitions:16,subdivisions:24,
+   distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,2500000)
+  };
+  entity.point={
+   pixelSize:9,color:color.withAlpha(.98),
+   outlineColor:Cesium.Color.fromCssColorString('#07111b').withAlpha(.95),
+   outlineWidth:1.5,
+   heightReference:Cesium.HeightReference.RELATIVE_TO_GROUND
+  };
+  entity.properties={atlasNode:true,node:n};
+  nextIds.add(id);
  });
+ for(const id of atlasEntityIds)if(!nextIds.has(id))viewer.entities.removeById(id);
+ atlasEntityIds=[...nextIds];
 }
 
 async function initCesium(){
@@ -355,9 +362,12 @@ async function initCesium(){
   fullscreenButton:false,infoBox:false,selectionIndicator:false,baseLayerPicker:false,
   shouldAnimate:true
  });
+ viewer.useBrowserRecommendedResolution=true;
+ viewer.resolutionScale=window.innerWidth<700?1.15:1.25;
  viewer.scene.backgroundColor=Cesium.Color.fromCssColorString('#07111b');
  viewer.scene.globe.baseColor=Cesium.Color.fromCssColorString('#102638');
  const globe=viewer.scene.globe;
+ globe.maximumScreenSpaceError=1.6;
  globe.enableLighting=true;
  globe.dynamicAtmosphereLighting=true;
  globe.dynamicAtmosphereLightingFromSun=true;
@@ -386,13 +396,14 @@ async function initCesium(){
   tilingScheme:new Cesium.WebMercatorTilingScheme(),
   maximumLevel:8
  });
- const nightLayer=viewer.imageryLayers.addImageryProvider(nightProvider);
- nightLayer.dayAlpha=0;
- nightLayer.nightAlpha=.96;
- nightLayer.brightness=1.7;
+ nightImageryLayer=viewer.imageryLayers.addImageryProvider(nightProvider);
+ nightImageryLayer.dayAlpha=0;
+ nightImageryLayer.nightAlpha=.96;
+ nightImageryLayer.brightness=1.7;
+ nightImageryLayer.show=viewer.camera.positionCartographic.height>2500000;
  viewer.scene.globe.tileLoadProgressEvent.addEventListener(pending=>{
   tilesPending=pending;
-  if(pending===0&&dayLayer.ready&&nightLayer.ready)initialTilesReady=true;
+  if(pending===0&&dayLayer.ready&&nightImageryLayer.ready)initialTilesReady=true;
   syncRotation();
  });
  loadAdministrativeBorders();
