@@ -236,15 +236,22 @@ async def consultar_wikidata_eventos(desde: int, hasta: int, limite: int):
     """Eventos Wikidata con fecha explícita y coordenadas propias del ítem."""
     endpoint = "https://query-next.wikidata.org/sparql"
     query = f"""
-    SELECT ?item ?itemLabel ?date ?dateProperty ?coord WHERE {{
-      ?item wdt:P31/wdt:P279* wd:Q1656682 ;
-            wdt:P625 ?coord .
+    SELECT ?item ?itemLabel ?date ?dateProperty ?coord ?coordSource WHERE {{
+      ?item wdt:P31/wdt:P279* wd:Q1656682 .
       {{
         ?item wdt:P585 ?date .
         BIND("P585" AS ?dateProperty)
       }} UNION {{
         ?item wdt:P580 ?date .
         BIND("P580" AS ?dateProperty)
+      }}
+      {{
+        ?item wdt:P625 ?coord .
+        BIND("P625_directo" AS ?coordSource)
+      }} UNION {{
+        ?item wdt:P276 ?place .
+        ?place wdt:P625 ?coord .
+        BIND("P276_lugar_asociado" AS ?coordSource)
       }}
       FILTER(YEAR(?date) >= {desde} && YEAR(?date) <= {hasta})
       SERVICE wikibase:label {{ bd:serviceParam wikibase:language "es,en". }}
@@ -298,9 +305,9 @@ async def consultar_wikidata_eventos(desde: int, hasta: int, limite: int):
             results.append({
                 "id": qid, "titulo": label, "anio": year, "fecha": date_value,
                 "lat": lat, "lon": lon, "url": item_uri, "fuente": "Wikidata",
-                "tipo_ubicacion": "coordenada_declarada_en_el_item",
-                "evidencia": "fecha P585 y coordenadas P625 del mismo elemento",
-                "nota": "La coordenada está asociada al elemento Wikidata; no demuestra por sí sola el lugar exacto del acontecimiento."
+                "tipo_ubicacion": row.get("coordSource", {}).get("value", "desconocido"),
+                "evidencia": "fecha " + row.get("dateProperty", {}).get("value", "desconocida") + " y coordenada " + row.get("coordSource", {}).get("value", "desconocida"),
+                "nota": "Si la coordenada procede de P276, representa un lugar asociado al evento, no necesariamente su punto exacto."
             })
         except (TypeError, ValueError):
             continue
@@ -319,7 +326,7 @@ async def historia(desde: int = Query(1900, ge=1, le=PRESENTE),
     eventos = await consultar_wikidata_eventos(desde, hasta, limite)
     return {"desde": desde, "hasta": hasta, "alcance": "global",
             "fuente_id": "wikidata-events",
-            "criterios": ["P31 = evento o subtipo de evento (Q1656682)", "P585 = punto en el tiempo o P580 = inicio", "P625 = coordenadas del mismo elemento"],
+            "criterios": ["P31 = evento o subtipo de evento (Q1656682)", "P585 = punto en el tiempo o P580 = inicio", "P625 = coordenadas directas o del lugar asociado mediante P276"],
             "total": len(eventos), "eventos": eventos}
 
 
