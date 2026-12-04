@@ -22,7 +22,7 @@ Atlas geográfico experimental con cuatro capas: TIERRA, AGUA, FUEGO y AIRE. El 
 - **Interfaz:** HTML/CSS/JavaScript sin framework de frontend.
 - **Catálogo:** `catalogo/fuentes.json`, cargado y validado al iniciar la aplicación.
 - **Entrada de Vercel:** `api/index.py`, que importa `backend.app:app`.
-- **Fuentes de datos:** USGS Earthquake GeoJSON, Wikipedia geosearch, Natural Earth (localidades y fronteras administrativas), NASA GIBS (luces nocturnas VIIRS Black Marble) y Natural Earth (fronteras administrativas generalizadas).
+- **Fuentes de datos:** USGS Earthquake GeoJSON, Wikipedia geosearch, Natural Earth (fronteras administrativas y localidades pobladas) y NASA GIBS (luces nocturnas VIIRS Black Marble).
 - **Iluminación:** Cesium calcula la posición solar usando el reloj del sistema en UTC. La zona horaria local se usa únicamente para mostrar la hora al visitante.
 - **Fronteras:** Natural Earth Admin 1 a escala 1:50m y puntos de localidades pobladas; la localidad mostrada es la más cercana dentro de 150 km. Son divisiones administrativas de referencia, no límites jurídicos ni una resolución cartográfica de alta precisión.
 - **Persistencia:** SQLite en `/tmp/atlastarkcore-atlas.db`. En Vercel, `/tmp` es efímero.
@@ -50,7 +50,7 @@ pip install -r backend/requirements.txt
 uvicorn backend.app:app --reload
 ```
 
-Abrir `http://127.0.0.1:8000`. La documentación interactiva de la API está en `/docs`.
+Antes de iniciar, configura `CESIUM_ION_TOKEN` en el entorno local (`export CESIUM_ION_TOKEN='tu_token'`). Abrir `http://127.0.0.1:8000`. La documentación interactiva de la API está en `/docs`.
 
 ## Endpoints
 
