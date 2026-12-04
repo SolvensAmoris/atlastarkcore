@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#07111b">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>AtlaStarkcore · Atlas Vivo</title>
 <style>
 :root{color-scheme:dark;--bg:#07111b;--panel:rgba(9,20,31,.88);--line:rgba(157,190,211,.16);--muted:#8da4b5;--text:#e7f0f5;--cyan:#6E8FA8;--gold:#d9b77b}
@@ -59,6 +60,7 @@ body.panels-hidden #top,body.panels-hidden #status,body.panels-hidden #controls,
 <section id="controls" class="glass">
   <p class="section">Buscar una zona</p>
   <form id="zone-search" role="search"><input id="zone-query" type="search" placeholder="Busca tu zona…" aria-label="Busca tu zona" autocomplete="off"><button type="submit">Ir</button></form>
+  <div class="feed-note">Búsqueda puntual · OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL</a></div>
   <p class="section">Capas del atlas</p>
   <div class="layer"><span class="dot" style="color:#d9b77b;background:#d9b77b"></span><label for="terra">TIERRA</label><input id="terra" type="checkbox" checked><span class="state">explorar</span></div>
   <div class="layer"><span class="dot" style="color:#6E8FA8;background:#6E8FA8"></span><label for="agua">AGUA</label><input id="agua" type="checkbox" checked><span class="state">en vivo</span></div>
@@ -128,13 +130,14 @@ function scheduleCenterPlace(){
   const c=centerCartographic();
   if(!c)return;
   const lat=Cesium.Math.toDegrees(c.latitude),lon=Cesium.Math.toDegrees(c.longitude);
-  const key=lat.toFixed(2)+','+lon.toFixed(2);
+  const height=viewer.camera.positionCartographic.height;
+  const zoomBand=height>12000000?'country':height>4500000?'state':'local';
+  const key=lat.toFixed(2)+','+lon.toFixed(2)+':'+zoomBand;
   if(key===lastPlaceKey)return;
   lastPlaceKey=key;
   if(!adminFeatures.length&&!cityPoints.length){$('center-place').innerHTML='<div class="place-main">Cargando nombres y fronteras…</div><div class="place-meta">Centro del mapa · '+lat.toFixed(3)+'°, '+lon.toFixed(3)+'°</div>';return;}
   const host=$('center-place');
   host.innerHTML='<div class="place-main">Consultando el centro del mapa…</div><div class="place-meta">'+lat.toFixed(3)+'°, '+lon.toFixed(3)+'°</div>';
-  const height=viewer.camera.positionCartographic.height;
   const d=resolveCenterPlace(lat,lon,height);
   const main=[d.localidad,d.estado,d.pais].filter(Boolean).join(', ')||'Océano abierto / región sin datos';
   host.innerHTML='<div class="place-main">'+esc(main)+'</div><div class="place-meta">Centro del mapa · '+lat.toFixed(3)+'°, '+lon.toFixed(3)+'° · detalle según zoom · Natural Earth</div>';
@@ -224,6 +227,7 @@ async function loadAdministrativeBorders(){
    strokeWidth:1.0,fill:Cesium.Color.TRANSPARENT,clampToGround:true
   });
   if(viewer)viewer.dataSources.add(countryBoundaryDataSource);
+  countryBoundaryDataSource.show=true;
  }catch(e){console.warn('No se pudieron cargar las fronteras nacionales Natural Earth',e)}
  try{
   const citiesResponse=await fetch(citiesUrl);
@@ -428,12 +432,11 @@ async function initCesium(){
   lastNominatimRequest=Date.now();
   const submit=$('zone-search').querySelector('button');submit.disabled=true;
   try{
-   const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q);
-   const response=await fetch(url,{headers:{'Accept':'application/json'}});
+   const response=await fetch('/api/zonas?q='+encodeURIComponent(q));
    if(!response.ok)throw Error('HTTP '+response.status);
-   const results=await response.json();
-   if(!results.length)throw Error('No se encontró esa zona');
-   const place=results[0],lat=Number(place.lat),lon=Number(place.lon);
+   const data=await response.json(),place=data.result;
+   if(!place)throw Error('No se encontró esa zona');
+   const lat=Number(place.lat),lon=Number(place.lon);
    if(!Number.isFinite(lat)||!Number.isFinite(lon))throw Error('Coordenadas no válidas');
    stopForUser();
    viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(lon,lat,900000),duration:2});
