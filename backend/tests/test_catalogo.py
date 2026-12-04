@@ -11,11 +11,11 @@ def test_catalogo_mvp_tiene_ids_unicos():
     assert len(ids) == len(set(ids))
     assert len(ids) == 11
 
-def test_unica_fuente_geografica_implementada_es_usgs():
+def test_fuentes_georreferenciadas_implementadas_estan_declaradas():
     c = cargar_catalogo()
-    implementadas = [f.id for f in c.fuentes
-                     if f.estado == "IMPLEMENTADA" and f.tipo_ubicacion != "sin_geo"]
-    assert implementadas == ["earthquake-usgs-gov"]
+    implementadas = {f.id for f in c.fuentes
+                     if f.estado == "IMPLEMENTADA" and f.tipo_ubicacion != "sin_geo"}
+    assert implementadas == {"earthquake-usgs-gov", "wikidata-events"}
 
 
 def test_efemerides_wikipedia_es_feed_implementado_no_geografico():
