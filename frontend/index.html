@@ -135,7 +135,7 @@ function scheduleCenterPlace(){
   const key=lat.toFixed(2)+','+lon.toFixed(2)+':'+zoomBand;
   if(key===lastPlaceKey)return;
   lastPlaceKey=key;
-  if(!adminFeatures.length&&!cityPoints.length){$('center-place').innerHTML='<div class="place-main">Cargando nombres y fronteras…</div><div class="place-meta">Centro del mapa · '+lat.toFixed(3)+'°, '+lon.toFixed(3)+'°</div>';return;}
+  if(!countryFeatures.length&&!adminFeatures.length&&!cityPoints.length){$('center-place').innerHTML='<div class="place-main">Cargando nombres y fronteras…</div><div class="place-meta">Centro del mapa · '+lat.toFixed(3)+'°, '+lon.toFixed(3)+'°</div>';return;}
   const host=$('center-place');
   host.innerHTML='<div class="place-main">Consultando el centro del mapa…</div><div class="place-meta">'+lat.toFixed(3)+'°, '+lon.toFixed(3)+'°</div>';
   const d=resolveCenterPlace(lat,lon,height);
@@ -217,6 +217,7 @@ async function loadAdministrativeBorders(){
   });
   if(viewer)viewer.dataSources.add(countryBoundaryDataSource);
   countryBoundaryDataSource.show=true;
+  lastPlaceKey='';scheduleCenterPlace();
  }catch(e){console.warn('No se pudieron cargar las fronteras nacionales Natural Earth',e)}
 }
 function loadDetailedGeography(includeLocalities=false){
