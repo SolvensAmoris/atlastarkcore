@@ -53,8 +53,8 @@ class Fuente(BaseModel):
                 raise ValueError("IMPLEMENTADA exige tipo_ubicacion y licencia_datos explícitos")
         if self.licencia_datos == "dominio_publico_eeuu" and (not self.atribucion or not self.licencia_url):
             raise ValueError("dominio_publico_eeuu exige atribucion y licencia_url")
-        if self.tipo_ubicacion == "sin_geo" and self.estado == "IMPLEMENTADA":
-            raise ValueError("una fuente sin_geo no se implementa como nodo del globo")
+        # Una fuente sin_geo puede estar implementada como feed de tarjetas;
+        # solo se impide convertir sus registros en nodos geográficos.
         return self
 
 class Catalogo(BaseModel):

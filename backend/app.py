@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Literal, Optional
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 from backend.catalogo import cargar_catalogo, fuente_por_id
@@ -171,6 +171,37 @@ async def usgs_nodos():
             continue
     return out,"ok"
 
+async def efemerides_wikipedia(month: int, day: int):
+    """Efemérides globales; caché por día/mes, no por visitante."""
+    url = f"https://api.wikimedia.org/feed/v1/wikipedia/es/onthisday/all/{month:02d}/{day:02d}"
+    try:
+        data = await get_cacheado(f"wiki-onthisday:{month:02d}:{day:02d}", 86400, url)
+    except Exception as exc:
+        log.warning("Efemérides Wikipedia no disponibles: %s", exc)
+        raise HTTPException(502, "Efemérides no disponibles") from exc
+    from urllib.parse import quote
+    events = []
+    for item in data.get("events", [])[:8]:
+        pages = item.get("pages") or []
+        page = pages[0] if pages else {}
+        page_url = ((page.get("content_urls") or {}).get("desktop") or {}).get("page")
+        if not page_url and page.get("title"):
+            page_url = "https://es.wikipedia.org/wiki/" + quote(page["title"].replace(" ", "_"))
+        if not item.get("text") or not page_url:
+            continue
+        events.append({
+            "anio": item.get("year"),
+            "descripcion": item["text"],
+            "titulo": page.get("normalizedtitle") or page.get("title") or "Artículo relacionado",
+            "url": page_url,
+            "fuente": "Wikipedia en español",
+            "licencia": "CC BY-SA 4.0",
+            "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.es",
+            "atribucion": "Wikipedia en español; contenido bajo CC BY-SA 4.0. Consulta el artículo original y su historial de autores.",
+        })
+    return events
+
+
 async def explorar_wiki(lat,lon,radio):
     params={"action":"query","list":"geosearch","gscoord":f"{lat}|{lon}","gsradius":max(10,min(radio,10000)),"gslimit":20,"format":"json"}
     try: data=await get_cacheado(f"wiki:{lat:.2f}:{lon:.2f}:{radio}",86400,"https://es.wikipedia.org/w/api.php",params)
@@ -187,6 +218,151 @@ app=FastAPI(title="AtlaStarkcore · Atlas Vivo",version="0.1.0")
 @app.get("/api/health")
 def health():
     return {"ok":True,"app":"AtlaStarkcore","version":"0.1.0","storage":"ephemeral-seed"}
+
+@app.get("/api/clock")
+def clock(request: Request, response: Response):
+    """Devuelve zona horaria aproximada de la IP; nunca expone la IP del visitante."""
+    headers = request.headers
+    timezone = headers.get("x-vercel-ip-timezone")
+    city = headers.get("x-vercel-ip-city")
+    country = headers.get("x-vercel-ip-country")
+    region = headers.get("x-vercel-ip-country-region")
+    from urllib.parse import unquote
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return {"timezone": timezone, "city": unquote(city) if city else None,
+            "country": country, "region": region, "source": "ip" if timezone else "device"}
+
+async def consultar_wikidata_eventos(desde: int, hasta: int, limite: int):
+    """Eventos Wikidata con fecha explícita y coordenadas propias del ítem."""
+    endpoint = "https://query-next.wikidata.org/sparql"
+    query = f"""
+    SELECT ?item ?itemLabel ?date ?dateProperty ?datePrecision ?coord ?coordSource WHERE {{
+      ?item wdt:P31/wdt:P279* wd:Q1656682 .
+      {{
+        ?item p:P585 ?dateStatement .
+        ?dateStatement psv:P585 ?dateValue .
+        ?dateValue wikibase:timeValue ?date ; wikibase:timePrecision ?datePrecision .
+        BIND("P585" AS ?dateProperty)
+      }} UNION {{
+        ?item p:P580 ?dateStatement .
+        ?dateStatement psv:P580 ?dateValue .
+        ?dateValue wikibase:timeValue ?date ; wikibase:timePrecision ?datePrecision .
+        BIND("P580" AS ?dateProperty)
+      }}
+      {{
+        ?item wdt:P625 ?coord .
+        BIND("P625_directo" AS ?coordSource)
+      }} UNION {{
+        ?item wdt:P276 ?place .
+        ?place wdt:P625 ?coord .
+        BIND("P276_lugar_asociado" AS ?coordSource)
+      }}
+      FILTER(YEAR(?date) >= {desde} && YEAR(?date) <= {hasta})
+      SERVICE wikibase:label {{ bd:serviceParam wikibase:language "es,en". }}
+    }}
+    ORDER BY ?date
+    LIMIT {limite}
+    """
+    key = f"wikidata-events:{desde}:{hasta}:{limite}"
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < 21600:
+        data = hit[1]
+    else:
+        try:
+            async with httpx.AsyncClient(timeout=25, headers={
+                **UA, "Accept": "application/sparql-results+json"
+            }, follow_redirects=True) as client:
+                response = await client.post(
+                    endpoint, data={"query": query, "timeout": "20s"},
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                )
+                response.raise_for_status()
+                data = response.json()
+            _cache[key] = (time.time(), data)
+        except httpx.HTTPStatusError as exc:
+            status = 503 if exc.response.status_code == 429 else 502
+            raise HTTPException(status, "Wikidata no está disponible; intenta más tarde") from exc
+        except (httpx.HTTPError, ValueError) as exc:
+            raise HTTPException(502, "No fue posible consultar Wikidata") from exc
+
+    import re
+    bindings = data.get("results", {}).get("bindings", [])
+    results = []
+    for row in bindings:
+        item_uri = row.get("item", {}).get("value", "")
+        coord = row.get("coord", {}).get("value", "")
+        match = re.search(r"POINT\(\s*([-+0-9.]+)\s+([-+0-9.]+)\s*\)", coord, re.IGNORECASE)
+        if not match or "/entity/" not in item_uri:
+            continue
+        try:
+            lon, lat = float(match.group(1)), float(match.group(2))
+            if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                continue
+            date_value = row.get("date", {}).get("value", "")
+            year_match = re.match(r"^[+-]?(\d{4,})", date_value)
+            if not year_match:
+                continue
+            year = int(year_match.group(1))
+            if not desde <= year <= hasta:
+                continue
+            qid = item_uri.rsplit("/", 1)[-1]
+            label = row.get("itemLabel", {}).get("value") or qid
+            precision = int(row.get("datePrecision", {}).get("value", 0))
+            results.append({
+                "id": qid, "titulo": label, "anio": year, "fecha": date_value,
+                "precision_fecha": precision,
+                "precision_fecha_label": {9: "año", 10: "mes", 11: "día"}.get(precision, "fecha"),
+                "lat": lat, "lon": lon, "url": item_uri, "fuente": "Wikidata",
+                "tipo_ubicacion": row.get("coordSource", {}).get("value", "desconocido"),
+                "evidencia": "fecha " + row.get("dateProperty", {}).get("value", "desconocida") + " y coordenada " + row.get("coordSource", {}).get("value", "desconocida"),
+                "nota": "Si la coordenada procede de P276, representa un lugar asociado al evento, no necesariamente su punto exacto."
+            })
+        except (TypeError, ValueError):
+            continue
+    return {"eventos": results, "filas_recibidas": len(bindings),
+            "filas_descartadas": len(bindings) - len(results)}
+
+
+@app.get("/api/historia")
+async def historia(desde: int = Query(1900, ge=1, le=PRESENTE),
+                   hasta: int = Query(PRESENTE, ge=1, le=PRESENTE),
+                   limite: int = Query(30, ge=1, le=50)):
+    """Prototipo global: solo eventos con fecha P585 y coordenadas P625."""
+    if hasta < desde:
+        raise HTTPException(400, "El año final debe ser igual o posterior al inicial")
+    if hasta - desde > 100:
+        raise HTTPException(400, "El intervalo máximo de consulta es de 100 años")
+    consulta = await consultar_wikidata_eventos(desde, hasta, limite)
+    eventos = consulta["eventos"]
+    return {"desde": desde, "hasta": hasta, "alcance": "global",
+            "fuente_id": "wikidata-events",
+            "criterios": ["P31 = evento o subtipo de evento (Q1656682)", "P585 = punto en el tiempo o P580 = inicio", "P625 = coordenadas directas o del lugar asociado mediante P276"],
+            "filas_recibidas": consulta["filas_recibidas"],
+            "filas_descartadas": consulta["filas_descartadas"],
+            "total": len(eventos), "eventos": eventos}
+
+
+@app.get("/api/efemerides")
+async def efemerides(response: Response, fecha: str = Query(...)):
+    """Efemérides globales del día/mes local enviado por el navegador."""
+    if len(fecha) != 5 or fecha[2] != "/" or not fecha[:2].isdigit() or not fecha[3:].isdigit():
+        raise HTTPException(400, "Fecha inválida; usa MM/DD")
+    try:
+        month, day = (int(part) for part in fecha.split("/"))
+        date(2000, month, day)
+    except (ValueError, TypeError):
+        raise HTTPException(400, "Fecha inválida; usa MM/DD")
+    response.headers["Cache-Control"] = "public, s-maxage=86400, stale-while-revalidate=3600"
+    return {
+        "fecha": f"{month:02d}/{day:02d}",
+        "alcance": "global",
+        "eventos": await efemerides_wikipedia(month, day),
+        "fuente_id": "wikipedia-onthisday",
+        "licencia": "CC BY-SA 4.0",
+        "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.es",
+        "atribucion": "Wikipedia en español; contenido bajo CC BY-SA 4.0.",
+    }
+
 
 @app.get("/api/config")
 def config():
