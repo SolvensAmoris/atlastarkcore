@@ -35,6 +35,11 @@ select{width:100%;margin-top:7px;font-size:12px}button{cursor:pointer;transition
 #toast{position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:5;background:#102333;border:1px solid var(--line);border-radius:99px;padding:8px 14px;color:var(--text);font-size:11px;display:none}
 
 #panel-toggle{position:absolute;top:18px;right:20px;z-index:8;padding:9px 13px;font-size:11px;color:var(--text);background:rgba(9,20,31,.9)}
+#planet-home{position:absolute;top:18px;right:166px;z-index:8;padding:9px 13px;font-size:11px}
+#zone-search{display:flex;gap:6px;margin:4px 0 12px}
+#zone-query{min-width:0;flex:1;background:#102333;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:11px}
+#zone-search button{font-size:11px}
+@media(max-width:700px){#planet-home{top:10px;right:126px;padding:8px 9px;font-size:10px}}
 #center-place{position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:3;padding:9px 13px;max-width:min(420px,calc(100% - 40px));font-size:11px;color:var(--text);pointer-events:none}
 #center-place .place-main{font-weight:650;color:var(--gold)}
 #center-place .place-meta{font-size:9px;color:var(--muted);margin-top:2px}
@@ -48,9 +53,12 @@ body.panels-hidden #top,body.panels-hidden #status,body.panels-hidden #controls,
 <div id="globe"></div>
 <header id="top" class="glass"><div class="brand">StarkCore Labs · Experimento</div><div class="title">ATLASTARKCORE</div><div class="sub">Un atlas para explorar patrones en el planeta</div></header>
 <div id="status" class="glass">Preparando el globo y consultando fuentes…</div>
+<button id="planet-home" class="glass" type="button" title="Alejar y centrar el planeta">Planeta completo</button>
 <button id="panel-toggle" class="glass" type="button" aria-expanded="true" aria-controls="controls discover timeline">Ocultar paneles</button>
 <div id="center-place" class="glass" aria-live="polite">Centro del mapa · localizando…</div>
 <section id="controls" class="glass">
+  <p class="section">Buscar una zona</p>
+  <form id="zone-search" role="search"><input id="zone-query" type="search" placeholder="Busca tu zona…" aria-label="Busca tu zona" autocomplete="off"><button type="submit">Ir</button></form>
   <p class="section">Capas del atlas</p>
   <div class="layer"><span class="dot" style="color:#d9b77b;background:#d9b77b"></span><label for="terra">TIERRA</label><input id="terra" type="checkbox" checked><span class="state">explorar</span></div>
   <div class="layer"><span class="dot" style="color:#6E8FA8;background:#6E8FA8"></span><label for="agua">AGUA</label><input id="agua" type="checkbox" checked><span class="state">en vivo</span></div>
@@ -80,7 +88,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let viewer,refreshTimer,entityRevision=0,atlasEntityIds=[];
 let rotationRequested=true,userInteracted=false,tilesPending=1,initialTilesReady=false;
 let panelsManualHidden=false,panelsAutoHidden=false,allowPanelsAtCloseZoom=false,placeTimer=null,lastPlaceKey='';
-let boundaryDataSource=null,adminFeatures=[],cityPoints=[];
+let boundaryDataSource=null,countryBoundaryDataSource=null,adminFeatures=[],cityPoints=[];
+let lastNominatimRequest=0;
 function syncRotation(){
  if(!viewer)return;
  S.rotating=rotationRequested&&!userInteracted&&tilesPending===0&&initialTilesReady;
@@ -125,9 +134,10 @@ function scheduleCenterPlace(){
   if(!adminFeatures.length&&!cityPoints.length){$('center-place').innerHTML='<div class="place-main">Cargando nombres y fronteras…</div><div class="place-meta">Centro del mapa · '+lat.toFixed(3)+'°, '+lon.toFixed(3)+'°</div>';return;}
   const host=$('center-place');
   host.innerHTML='<div class="place-main">Consultando el centro del mapa…</div><div class="place-meta">'+lat.toFixed(3)+'°, '+lon.toFixed(3)+'°</div>';
-  const d=resolveCenterPlace(lat,lon);
+  const height=viewer.camera.positionCartographic.height;
+  const d=resolveCenterPlace(lat,lon,height);
   const main=[d.localidad,d.estado,d.pais].filter(Boolean).join(', ')||'Océano abierto / región sin datos';
-  host.innerHTML='<div class="place-main">'+esc(main)+'</div><div class="place-meta">Centro del mapa · '+lat.toFixed(3)+'°, '+lon.toFixed(3)+'° · Natural Earth</div>';
+  host.innerHTML='<div class="place-main">'+esc(main)+'</div><div class="place-meta">Centro del mapa · '+lat.toFixed(3)+'°, '+lon.toFixed(3)+'° · detalle según zoom · Natural Earth</div>';
  },1100);
 }
 function geometryBounds(geometry){
@@ -170,22 +180,27 @@ function distanceKm(lat1,lon1,lat2,lon2){
  const a=Math.sin(dl/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dn/2)**2;
  return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
 }
-function resolveCenterPlace(lat,lon){
+function resolveCenterPlace(lat,lon,height){
  const region=adminFeatures.find(f=>featureContains(f,lon,lat));
  const props=region?.properties||{};
  let nearest=null;
- for(const city of cityPoints){
-  const d=distanceKm(lat,lon,city.lat,city.lon);
-  if(!nearest||d<nearest.distance)nearest={...city,distance:d};
+ if(height<4500000){
+  for(const city of cityPoints){
+   const d=distanceKm(lat,lon,city.lat,city.lon);
+   if(!nearest||d<nearest.distance)nearest={...city,distance:d};
+  }
  }
- const locality=nearest&&nearest.distance<=150?nearest:null;
+ const locality=nearest&&nearest.distance<=100?nearest:null;
  const state=props.name_en||props.name||locality?.state||'';
  const country=props.admin||props.admin_en||locality?.country||'';
- const cityLabel=locality?(locality.distance<=20?locality.name:'Cerca de '+locality.name+' · '+Math.round(locality.distance)+' km'):'';
+ if(height>12000000)return {localidad:'',estado:'',pais:country};
+ if(height>4500000)return {localidad:'',estado:state,pais:country};
+ const cityLabel=locality?(locality.distance<=25?locality.name:'Cerca de '+locality.name+' · '+Math.round(locality.distance)+' km'):'';
  return {localidad:cityLabel,estado:state,pais:country};
 }
 async function loadAdministrativeBorders(){
  const adminUrl='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_1_states_provinces.geojson';
+ const countryUrl='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson';
  const citiesUrl='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_populated_places.geojson';
  try{
   const adminResponse=await fetch(adminUrl);
@@ -196,9 +211,20 @@ async function loadAdministrativeBorders(){
    stroke:Cesium.Color.fromCssColorString('#6E8FA8').withAlpha(.42),
    strokeWidth:1.15,fill:Cesium.Color.TRANSPARENT,clampToGround:true
   });
+  boundaryDataSource.show=false;
   if(viewer)viewer.dataSources.add(boundaryDataSource);
   lastPlaceKey='';scheduleCenterPlace();
- }catch(e){console.warn('No se pudieron cargar las fronteras Natural Earth',e)}
+ }catch(e){console.warn('No se pudieron cargar las fronteras estatales Natural Earth',e)}
+ try{
+  const countryResponse=await fetch(countryUrl);
+  if(!countryResponse.ok)throw Error('Fronteras nacionales HTTP '+countryResponse.status);
+  const countryGeo=await countryResponse.json();
+  countryBoundaryDataSource=await Cesium.GeoJsonDataSource.load(countryGeo,{
+   stroke:Cesium.Color.fromCssColorString('#6E8FA8').withAlpha(.55),
+   strokeWidth:1.0,fill:Cesium.Color.TRANSPARENT,clampToGround:true
+  });
+  if(viewer)viewer.dataSources.add(countryBoundaryDataSource);
+ }catch(e){console.warn('No se pudieron cargar las fronteras nacionales Natural Earth',e)}
  try{
   const citiesResponse=await fetch(citiesUrl);
   if(!citiesResponse.ok)throw Error('Localidades HTTP '+citiesResponse.status);
@@ -211,6 +237,12 @@ async function loadAdministrativeBorders(){
   })).filter(p=>p.name);
   lastPlaceKey='';scheduleCenterPlace();
  }catch(e){console.warn('No se pudieron cargar las localidades Natural Earth',e)}
+}
+function updateBoundaryVisibility(){
+ if(!viewer)return;
+ const h=viewer.camera.positionCartographic.height;
+ if(countryBoundaryDataSource)countryBoundaryDataSource.show=h<22000000;
+ if(boundaryDataSource)boundaryDataSource.show=h<6500000;
 }
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
 function visible(){return [...S.base,...(S.layers.has('TIERRA')?S.explored:[])].filter(n=>S.layers.has(n.elemento)&&(S.source==='all'||n.fuente_id===S.source))}
@@ -237,10 +269,12 @@ function renderLiveFeed(){
  host.innerHTML=all.length?'<div class="feed-note">'+all.length+' sismos recibidos · mostrando los 10 más recientes</div>'+events.map(n=>'<article class="feed-item"><strong>'+esc(n.titulo)+'</strong><p>'+esc(n.meta?.time_ms?new Date(n.meta.time_ms).toLocaleString('es-MX'):'Fecha no indicada')+' · '+esc(n.meta?.mag!=null?'M '+n.meta.mag:'magnitud n/d')+'</p><a href="'+esc(n.url||'#')+'" target="_blank" rel="noopener noreferrer">Registro USGS ↗</a></article>').join(''):'No hay eventos en el feed de las últimas 24 horas, o USGS no responde.';
 }
 function showDetail(n){
- const p=n.procedencia||{},d=$('detail');d.style.display='block';
+ const p=n.procedencia||{},d=$('detail');
+ $('discover').style.display='none';
+ d.style.display='block';
  const row=(k,v)=>'<div class="detail-row"><b>'+k+'</b>'+esc(v||'No especificado')+'</div>';
  d.innerHTML='<button id="closeDetail" style="float:right">Cerrar ×</button><div class="brand">'+esc(n.elemento)+' · REGISTRO</div><h2>'+esc(n.titulo)+'</h2>'+row('Fuente',p.organismo||n.fuente_id)+row('Tipo de ubicación',n.tipo_ubicacion)+row('Licencia',n.licencia==='dominio_publico_eeuu'?'Dominio público (EE. UU.)':n.licencia)+ (p.feed?row('Feed',p.feed):'')+(p.atribucion?row('Atribución',p.atribucion):'')+(n.meta?.mag!=null?row('Magnitud',n.meta.mag):'')+(n.meta?.depth_km!=null?row('Profundidad',n.meta.depth_km+' km'):'')+(n.meta?.time_ms?row('Fecha y hora',new Date(n.meta.time_ms).toLocaleString('es-MX',{dateStyle:'full',timeStyle:'medium'})):'')+(n.lat!=null&&n.lon!=null?row('Coordenadas',Number(n.lat).toFixed(4)+', '+Number(n.lon).toFixed(4)):'')+(p.evento_id?row('ID del evento',p.evento_id):'')+(p.licencia_url?'<div class="detail-row"><a target="_blank" rel="noopener noreferrer" href="'+esc(p.licencia_url)+'">Política de derechos USGS ↗</a></div>':'')+(n.url?'<div class="detail-row"><a target="_blank" rel="noopener noreferrer" href="'+esc(n.url)+'">Abrir registro original ↗</a></div>':'');
- $('closeDetail').onclick=()=>d.style.display='none';
+ $('closeDetail').onclick=()=>{d.style.display='none';$('discover').style.display='block'};
 }
 async function load(){
  const elems=[...S.layers].filter(x=>x==='TIERRA'||x==='AGUA').join(',');
@@ -285,13 +319,13 @@ async function syncGlobeEntities(nodes){
  if(revision!==entityRevision)return;
  valid.forEach((n,i)=>{
   const mag=Math.max(0,Number(n.meta?.mag)||0);
-  const radius=n.elemento==='AGUA'?Math.min(26000,Math.max(6500,3500+mag*1800)):8500;
+  const radius=n.elemento==='AGUA'?Math.min(10500,Math.max(2600,1800+mag*650)):3200;
   const id='atlas-'+String(n.id||i);
   const color=Cesium.Color.fromCssColorString(COLORS[n.elemento]||'#ffffff');
   viewer.entities.add({
    id,
    position:Cesium.Cartesian3.fromDegrees(Number(n.lon),Number(n.lat),Math.max(0,heights[i])+radius),
-   ellipsoid:{radii:new Cesium.Cartesian3(radius,radius,radius),material:color.withAlpha(.94),outline:true,outlineColor:color.withAlpha(1)},
+   ellipsoid:{radii:new Cesium.Cartesian3(radius,radius,radius),material:color.withAlpha(.88),outline:false},
    properties:{atlasNode:true,node:n}
   });
   atlasEntityIds.push(id);
@@ -325,6 +359,7 @@ async function initCesium(){
  viewer.clock.multiplier=1;
  viewer.clock.shouldAnimate=true;
  viewer.scene.screenSpaceCameraController.minimumZoomDistance=120;
+ const homeView=()=>viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(-103,25,27000000),orientation:{heading:0,pitch:Cesium.Math.toRadians(-90),roll:0},duration:1.6});
  viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(-103,25,27000000),orientation:{heading:0,pitch:Cesium.Math.toRadians(-90),roll:0}});
  $('status').textContent='Cargando terreno, imágenes y fronteras…';
  const terrainPromise=Cesium.createWorldTerrainAsync({requestVertexNormals:true,requestWaterMask:true});
@@ -353,8 +388,8 @@ async function initCesium(){
  loadAdministrativeBorders();
  const canvas=viewer.scene.canvas;
  ['pointerdown','touchstart','wheel'].forEach(evt=>canvas.addEventListener(evt,stopForUser,{passive:true}));
- viewer.camera.moveEnd.addEventListener(()=>{updateAutoPanels();scheduleCenterPlace()});
- viewer.camera.changed.addEventListener(updateAutoPanels);
+ viewer.camera.moveEnd.addEventListener(()=>{updateAutoPanels();scheduleCenterPlace();updateBoundaryVisibility()});
+ viewer.camera.changed.addEventListener(()=>{updateAutoPanels();updateBoundaryVisibility()});
  viewer.clock.onTick.addEventListener(()=>{
   if(S.rotating&&tilesPending===0&&!userInteracted)viewer.camera.rotate(Cesium.Cartesian3.UNIT_Z,0.000008);
  });
@@ -378,6 +413,34 @@ async function initCesium(){
   if(rotationRequested&&!userInteracted){rotationRequested=false}
   else{rotationRequested=true;userInteracted=false}
   syncRotation();
+ };
+ $('planet-home').onclick=()=>{
+  userInteracted=true;rotationRequested=false;syncRotation();
+  panelsAutoHidden=false;allowPanelsAtCloseZoom=false;
+  homeView();updateBoundaryVisibility();
+ };
+ $('zone-search').onsubmit=async e=>{
+  e.preventDefault();
+  const q=$('zone-query').value.trim();
+  if(!q)return;
+  const wait=Math.max(0,1100-(Date.now()-lastNominatimRequest));
+  if(wait)await new Promise(resolve=>setTimeout(resolve,wait));
+  lastNominatimRequest=Date.now();
+  const submit=$('zone-search').querySelector('button');submit.disabled=true;
+  try{
+   const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q);
+   const response=await fetch(url,{headers:{'Accept':'application/json'}});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const results=await response.json();
+   if(!results.length)throw Error('No se encontró esa zona');
+   const place=results[0],lat=Number(place.lat),lon=Number(place.lon);
+   if(!Number.isFinite(lat)||!Number.isFinite(lon))throw Error('Coordenadas no válidas');
+   stopForUser();
+   viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(lon,lat,900000),duration:2});
+   panelsManualHidden=false;panelsAutoHidden=false;allowPanelsAtCloseZoom=true;applyPanelVisibility();
+   notify('Zona localizada: '+(place.display_name||q));
+  }catch(err){notify('Búsqueda no disponible: '+err.message)}
+  finally{submit.disabled=false}
  };
  $('panel-toggle').onclick=()=>{
   if(panelsManualHidden||panelsAutoHidden){
