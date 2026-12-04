@@ -307,8 +307,11 @@ async def consultar_wikidata_eventos(desde: int, hasta: int, limite: int):
                 continue
             qid = item_uri.rsplit("/", 1)[-1]
             label = row.get("itemLabel", {}).get("value") or qid
+            precision = int(row.get("datePrecision", {}).get("value", 0))
             results.append({
                 "id": qid, "titulo": label, "anio": year, "fecha": date_value,
+                "precision_fecha": precision,
+                "precision_fecha_label": {9: "año", 10: "mes", 11: "día"}.get(precision, "fecha"),
                 "lat": lat, "lon": lon, "url": item_uri, "fuente": "Wikidata",
                 "tipo_ubicacion": row.get("coordSource", {}).get("value", "desconocido"),
                 "evidencia": "fecha " + row.get("dateProperty", {}).get("value", "desconocida") + " y coordenada " + row.get("coordSource", {}).get("value", "desconocida"),
