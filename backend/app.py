@@ -365,6 +365,28 @@ async def efemerides(response: Response, fecha: str = Query(...)):
 
 
 
+@app.get("/api/lugar")
+async def lugar(lat: float = Query(..., ge=-90, le=90),
+                lon: float = Query(..., ge=-180, le=180)):
+    """Nombre del lugar bajo el centro del mapa; no usa la ubicación del visitante."""
+    lat_key, lon_key = round(lat, 2), round(lon, 2)
+    url = "https://api.bigdatacloud.net/data/reverse-geocode-client"
+    try:
+        data = await get_cacheado(
+            f"reverse-place:{lat_key:.2f}:{lon_key:.2f}", 2592000, url,
+            {"latitude": lat_key, "longitude": lon_key, "localityLanguage": "es"}
+        )
+    except Exception as exc:
+        log.warning("Geocodificación inversa no disponible: %s", exc)
+        raise HTTPException(502, "Nombre del lugar no disponible") from exc
+    return {
+        "localidad": data.get("locality") or data.get("city") or data.get("localityInfo", {}).get("administrative", [{}])[0].get("name"),
+        "estado": data.get("principalSubdivision"),
+        "pais": data.get("countryName"),
+        "fuente": "BigDataCloud reverse geocoding",
+    }
+
+
 @app.get("/api/cesium-token")
 def cesium_token(response: Response):
     """Entrega el token de visualización Cesium al cliente; Vercel lo almacena cifrado."""
