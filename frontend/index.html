@@ -188,23 +188,29 @@ async function loadAdministrativeBorders(){
  const adminUrl='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_1_states_provinces.geojson';
  const citiesUrl='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_populated_places.geojson';
  try{
-  const [adminResponse,citiesResponse]=await Promise.all([fetch(adminUrl),fetch(citiesUrl)]);
-  if(!adminResponse.ok||!citiesResponse.ok)throw Error('HTTP '+adminResponse.status+'/'+citiesResponse.status);
-  const [adminGeo,citiesGeo]=await Promise.all([adminResponse.json(),citiesResponse.json()]);
+  const adminResponse=await fetch(adminUrl);
+  if(!adminResponse.ok)throw Error('Fronteras HTTP '+adminResponse.status);
+  const adminGeo=await adminResponse.json();
   adminFeatures=(adminGeo.features||[]).map(f=>({...f,bounds:geometryBounds(f.geometry)}));
+  boundaryDataSource=await Cesium.GeoJsonDataSource.load(adminGeo,{
+   stroke:Cesium.Color.fromCssColorString('#6E8FA8').withAlpha(.42),
+   strokeWidth:1.15,fill:Cesium.Color.TRANSPARENT,clampToGround:true
+  });
+  if(viewer)viewer.dataSources.add(boundaryDataSource);
+  lastPlaceKey='';scheduleCenterPlace();
+ }catch(e){console.warn('No se pudieron cargar las fronteras Natural Earth',e)}
+ try{
+  const citiesResponse=await fetch(citiesUrl);
+  if(!citiesResponse.ok)throw Error('Localidades HTTP '+citiesResponse.status);
+  const citiesGeo=await citiesResponse.json();
   cityPoints=(citiesGeo.features||[]).filter(f=>f.geometry?.type==='Point').map(f=>({
    lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1],
    name:f.properties?.name||f.properties?.NAME||f.properties?.name_en||'',
    state:f.properties?.adm1name||f.properties?.ADM1NAME||'',
    country:f.properties?.adm0name||f.properties?.ADM0NAME||f.properties?.admin||''
   })).filter(p=>p.name);
-  boundaryDataSource=await Cesium.GeoJsonDataSource.load(adminGeo,{
-   stroke:Cesium.Color.fromCssColorString('#6E8FA8').withAlpha(.42),
-   strokeWidth:1.15,fill:Cesium.Color.TRANSPARENT,clampToGround:true
-  });
-  if(viewer)viewer.dataSources.add(boundaryDataSource);
-  scheduleCenterPlace();
- }catch(e){console.warn('No se pudieron cargar las fronteras o localidades Natural Earth',e)}
+  lastPlaceKey='';scheduleCenterPlace();
+ }catch(e){console.warn('No se pudieron cargar las localidades Natural Earth',e)}
 }
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
 function visible(){return [...S.base,...(S.layers.has('TIERRA')?S.explored:[])].filter(n=>S.layers.has(n.elemento)&&(S.source==='all'||n.fuente_id===S.source))}
