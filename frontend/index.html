@@ -134,7 +134,7 @@ if(typeof Globe==='function'){
   if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to<from||to-from>100||to>S.present){host.textContent='Intervalo inválido. Máximo 100 años y hasta el año actual.';return}
   host.textContent='Consultando Wikidata…';$('history-search').disabled=true;
   try{const r=await fetch('/api/historia?desde='+from+'&hasta='+to+'&limite=30');const data=await r.json();if(!r.ok)throw Error(data.detail||'Error de consulta');
-   host.innerHTML=data.eventos.length?data.eventos.map(ev=>'<article class="history-result"><strong>'+esc(ev.anio)+' · '+esc(ev.titulo)+'</strong><p>'+esc(ev.fecha)+' · '+esc(ev.lat.toFixed(3))+', '+esc(ev.lon.toFixed(3))+'</p><a href="'+esc(ev.url)+'" target="_blank" rel="noopener noreferrer">Ver elemento Wikidata ↗</a></article>').join(''):'No hay elementos con fecha P585 y coordenadas P625 para ese intervalo.';
+   host.innerHTML=data.eventos.length?data.eventos.map(ev=>'<article class="history-result"><strong>'+esc(ev.anio)+' · '+esc(ev.titulo)+'</strong><p>'+esc(ev.fecha)+' ('+esc(ev.tipo_fecha)+') · '+esc(ev.lat.toFixed(3))+', '+esc(ev.lon.toFixed(3))+'</p><a href="'+esc(ev.url)+'" target="_blank" rel="noopener noreferrer">Ver elemento Wikidata ↗</a></article>').join(''):'No hay elementos con fecha P585 y coordenadas P625 para ese intervalo.';
   }catch(e){host.textContent='Consulta no disponible: '+e.message}finally{$('history-search').disabled=false}
  };
  $('time').oninput=e=>{S.year=+e.target.value;$('year').textContent=yearLabel(S.year)+(S.year>=S.present?' · ACTUAL':'');clearTimeout(refreshTimer);refreshTimer=setTimeout(load,260)};
