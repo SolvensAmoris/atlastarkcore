@@ -216,7 +216,7 @@ async function loadAdministrativeBorders(){
   countryBoundaryDataSource.show=true;
  }catch(e){console.warn('No se pudieron cargar las fronteras nacionales Natural Earth',e)}
 }
-function loadDetailedGeography(){
+function loadDetailedGeography(includeLocalities=false){
  if(!adminLoadPromise)adminLoadPromise=(async()=>{
   const url='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_1_states_provinces.geojson';
   const response=await fetch(url);if(!response.ok)throw Error('Fronteras estatales HTTP '+response.status);
@@ -230,7 +230,7 @@ function loadDetailedGeography(){
   viewer.dataSources.add(boundaryDataSource);
   lastPlaceKey='';scheduleCenterPlace();
  })().catch(e=>{adminLoadPromise=null;console.warn('Fronteras estatales no disponibles',e)});
- if(!cityLoadPromise)cityLoadPromise=(async()=>{
+ if(includeLocalities&&!cityLoadPromise)cityLoadPromise=(async()=>{
   const url='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_populated_places.geojson';
   const response=await fetch(url);if(!response.ok)throw Error('Localidades HTTP '+response.status);
   const geo=await response.json();
@@ -247,7 +247,7 @@ function updateBoundaryVisibility(){
  if(!viewer)return;
  const h=viewer.camera.positionCartographic.height;
  if(countryBoundaryDataSource)countryBoundaryDataSource.show=true;
- if(h<6500000)loadDetailedGeography();
+ if(h<6500000)loadDetailedGeography(h<4500000);
  if(boundaryDataSource)boundaryDataSource.show=h<6500000;
 }
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
