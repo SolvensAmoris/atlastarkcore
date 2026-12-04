@@ -380,8 +380,9 @@ async function initCesium(){
   syncRotation();
  };
  $('panel-toggle').onclick=()=>{
-  if(panelsAutoHidden){allowPanelsAtCloseZoom=true;panelsAutoHidden=false}
-  else panelsManualHidden=!panelsManualHidden;
+  if(panelsManualHidden||panelsAutoHidden){
+   panelsManualHidden=false;panelsAutoHidden=false;allowPanelsAtCloseZoom=true;
+  }else panelsManualHidden=true;
   applyPanelVisibility();
  };
  $('clear').onclick=()=>{S.explored=[];draw();notify('Exploración local limpiada')};
