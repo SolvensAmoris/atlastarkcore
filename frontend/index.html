@@ -40,7 +40,7 @@ select{width:100%;margin-top:7px;font-size:12px}button{cursor:pointer;transition
 #zone-search{display:flex;gap:6px;margin:4px 0 12px}
 #zone-query{min-width:0;flex:1;background:#102333;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:11px}
 #zone-search button{font-size:11px}
-@media(max-width:700px){#planet-home{top:10px;right:126px;padding:8px 9px;font-size:10px}}
+@media(max-width:700px){#planet-home{top:10px;right:142px;padding:8px 9px;font-size:10px}}
 #center-place{position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:3;padding:9px 13px;max-width:min(420px,calc(100% - 40px));font-size:11px;color:var(--text);pointer-events:none}
 #center-place .place-main{font-weight:650;color:var(--gold)}
 #center-place .place-meta{font-size:9px;color:var(--muted);margin-top:2px}
@@ -90,7 +90,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let viewer,refreshTimer,entityRevision=0,atlasEntityIds=[];
 let rotationRequested=true,userInteracted=false,tilesPending=1,initialTilesReady=false;
 let panelsManualHidden=false,panelsAutoHidden=false,allowPanelsAtCloseZoom=false,placeTimer=null,lastPlaceKey='';
-let boundaryDataSource=null,countryBoundaryDataSource=null,adminFeatures=[],cityPoints=[];
+let boundaryDataSource=null,countryBoundaryDataSource=null,adminFeatures=[],countryFeatures=[],cityPoints=[];
 let lastNominatimRequest=0;
 function syncRotation(){
  if(!viewer)return;
@@ -185,7 +185,9 @@ function distanceKm(lat1,lon1,lat2,lon2){
 }
 function resolveCenterPlace(lat,lon,height){
  const region=adminFeatures.find(f=>featureContains(f,lon,lat));
+ const countryRegion=countryFeatures.find(f=>featureContains(f,lon,lat));
  const props=region?.properties||{};
+ const countryProps=countryRegion?.properties||props;
  let nearest=null;
  if(height<4500000){
   for(const city of cityPoints){
@@ -195,7 +197,7 @@ function resolveCenterPlace(lat,lon,height){
  }
  const locality=nearest&&nearest.distance<=100?nearest:null;
  const state=props.name_en||props.name||locality?.state||'';
- const country=props.admin||props.admin_en||locality?.country||'';
+ const country=countryProps.admin||countryProps.admin_en||countryProps.ADMIN||countryProps.NAME_EN||countryProps.NAME||locality?.country||'';
  if(height>12000000)return {localidad:'',estado:'',pais:country};
  if(height>4500000)return {localidad:'',estado:state,pais:country};
  const cityLabel=locality?(locality.distance<=25?locality.name:'Cerca de '+locality.name+' · '+Math.round(locality.distance)+' km'):'';
@@ -208,6 +210,7 @@ async function loadAdministrativeBorders(){
   const response=await fetch(countryUrl);
   if(!response.ok)throw Error('Fronteras nacionales HTTP '+response.status);
   const geo=await response.json();
+  countryFeatures=(geo.features||[]).map(f=>({...f,bounds:geometryBounds(f.geometry)}));
   countryBoundaryDataSource=await Cesium.GeoJsonDataSource.load(geo,{
    stroke:Cesium.Color.fromCssColorString('#6E8FA8').withAlpha(.55),
    strokeWidth:1.0,fill:Cesium.Color.TRANSPARENT,clampToGround:true
