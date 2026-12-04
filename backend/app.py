@@ -1,6 +1,6 @@
 """AtlaStarkcore · Atlas Vivo · MVP v0.1."""
 from __future__ import annotations
-import json, logging, os, sqlite3, time
+import asyncio, json, logging, os, sqlite3, time
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -94,6 +94,9 @@ def visible(n,t):
     return e.anio <= t <= fin
 
 _cache={}
+_nominatim_lock = asyncio.Lock()
+_nominatim_last_request = 0.0
+
 async def get_cacheado(clave,ttl,url,params=None):
     hit=_cache.get(clave)
     if hit and time.time()-hit[0]<ttl: return hit[1]
@@ -394,6 +397,43 @@ async def nodos(t:int=Query(PRESENTE,ge=-1600,le=PRESENTE),elementos:str=Query("
     if "AGUA" in sel and t>=PRESENTE:
         vivos,estado["usgs"]=await usgs_nodos(); out+=vivos
     return {"t":t,"presente":PRESENTE,"estado":estado,"nodos":[n.model_dump() for n in out]}
+
+@app.get("/api/zonas")
+async def buscar_zona(q: str = Query(..., min_length=2, max_length=120)):
+    """Búsqueda puntual de topónimos mediante Nominatim; caché y límite de frecuencia por instancia."""
+    global _nominatim_last_request
+    normalized = " ".join(q.split()).casefold()
+    cache_key = f"nominatim:{normalized}"
+    cached = _cache.get(cache_key)
+    if cached and time.time() - cached[0] < 604800:
+        return {"result": cached[1], "cached": True}
+    async with _nominatim_lock:
+        cached = _cache.get(cache_key)
+        if cached and time.time() - cached[0] < 604800:
+            return {"result": cached[1], "cached": True}
+        delay = 1.05 - (time.monotonic() - _nominatim_last_request)
+        if delay > 0:
+            await asyncio.sleep(delay)
+        _nominatim_last_request = time.monotonic()
+        try:
+            async with httpx.AsyncClient(timeout=12, headers={
+                **UA, "Referer": "https://atlastarkcore.vercel.app/"
+            }, follow_redirects=True) as client:
+                response = await client.get(
+                    "https://nominatim.openstreetmap.org/search",
+                    params={"format": "jsonv2", "limit": 1, "q": q},
+                )
+                response.raise_for_status()
+                results = response.json()
+        except httpx.HTTPStatusError as exc:
+            log.warning("Nominatim respondió HTTP %s", exc.response.status_code)
+            raise HTTPException(503, "El buscador geográfico no está disponible") from exc
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning("Nominatim no disponible: %s", exc)
+            raise HTTPException(503, "El buscador geográfico no está disponible") from exc
+        result = results[0] if results else None
+        _cache[cache_key] = (time.time(), result)
+        return {"result": result, "cached": False}
 
 @app.get("/api/explorar")
 async def explorar(lat:float=Query(...,ge=-90,le=90),lon:float=Query(...,ge=-180,le=180),radio:int=Query(10000,ge=10,le=10000)):
