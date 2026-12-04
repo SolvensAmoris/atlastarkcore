@@ -287,7 +287,7 @@ async def consultar_wikidata_eventos(desde: int, hasta: int, limite: int):
     for row in bindings:
         item_uri = row.get("item", {}).get("value", "")
         coord = row.get("coord", {}).get("value", "")
-        match = re.search(r"Point\(\s*([-+0-9.]+)\s+([-+0-9.]+)\s*\)", coord)
+        match = re.search(r"POINT\(\s*([-+0-9.]+)\s+([-+0-9.]+)\s*\)", coord, re.IGNORECASE)
         if not match or "/entity/" not in item_uri:
             continue
         try:
@@ -313,7 +313,7 @@ async def consultar_wikidata_eventos(desde: int, hasta: int, limite: int):
         except (TypeError, ValueError):
             continue
     return {"eventos": results, "filas_recibidas": len(bindings),
-            "muestra_cruda": ({k: v.get("value") for k, v in bindings[0].items()} if bindings else None)}
+            "filas_descartadas": len(bindings) - len(results)}
 
 
 @app.get("/api/historia")
@@ -331,7 +331,7 @@ async def historia(desde: int = Query(1900, ge=1, le=PRESENTE),
             "fuente_id": "wikidata-events",
             "criterios": ["P31 = evento o subtipo de evento (Q1656682)", "P585 = punto en el tiempo o P580 = inicio", "P625 = coordenadas directas o del lugar asociado mediante P276"],
             "filas_recibidas": consulta["filas_recibidas"],
-            "diagnostico": consulta["muestra_cruda"],
+            "filas_descartadas": consulta["filas_descartadas"],
             "total": len(eventos), "eventos": eventos}
 
 
