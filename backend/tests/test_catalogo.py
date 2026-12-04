@@ -9,7 +9,7 @@ def test_catalogo_mvp_tiene_ids_unicos():
     c = cargar_catalogo()
     ids = [f.id for f in c.fuentes]
     assert len(ids) == len(set(ids))
-    assert len(ids) == 10
+    assert len(ids) == 11
 
 def test_unica_fuente_geografica_implementada_es_usgs():
     c = cargar_catalogo()
@@ -87,3 +87,11 @@ def test_historia_rejects_interval_over_100_years():
 def test_historia_rejects_reversed_interval():
     response = TestClient(atlas.app).get("/api/historia?desde=1950&hasta=1900")
     assert response.status_code == 400
+
+
+def test_wikidata_events_catalogued_as_cc0_georeferenced_prototype():
+    f = next(f for f in cargar_catalogo().fuentes if f.id == "wikidata-events")
+    assert f.estado == "IMPLEMENTADA"
+    assert f.tipo_ubicacion == "sede_o_ancla"
+    assert f.licencia_datos == "cc0"
+    assert f.endpoint == "https://query-next.wikidata.org/sparql"
