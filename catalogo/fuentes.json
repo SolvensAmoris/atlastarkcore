@@ -207,7 +207,7 @@
       "politica_licencia_registro": "atribucion",
       "campo_licencia": "Datos estructurados CC0; verificar referencias y fuentes citadas por afirmación",
       "verificacion": "confirmada",
-      "notas": "Prototipo global. Requiere P31=Q1656682 o subtipo, P585 (punto en el tiempo) o P580 (inicio), y P625 (coordenadas) en el mismo ítem. Coordenadas de ítem no prueban por sí mismas el sitio exacto del acontecimiento. WDQS v2 QLever."
+      "notas": "Prototipo global. Requiere P31=Q1656682 o subtipo, P585/P580 y coordenadas P625 directas o del lugar asociado mediante P276. Se etiqueta el tipo de coordenada; una ubicación asociada no demuestra el sitio exacto del acontecimiento. WDQS v2 QLever."
     }
   ]
 }
