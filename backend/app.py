@@ -236,13 +236,17 @@ async def consultar_wikidata_eventos(desde: int, hasta: int, limite: int):
     """Eventos Wikidata con fecha explícita y coordenadas propias del ítem."""
     endpoint = "https://query-next.wikidata.org/sparql"
     query = f"""
-    SELECT ?item ?itemLabel ?date ?dateProperty ?coord ?coordSource WHERE {{
+    SELECT ?item ?itemLabel ?date ?dateProperty ?datePrecision ?coord ?coordSource WHERE {{
       ?item wdt:P31/wdt:P279* wd:Q1656682 .
       {{
-        ?item wdt:P585 ?date .
+        ?item p:P585 ?dateStatement .
+        ?dateStatement psv:P585 ?dateValue .
+        ?dateValue wikibase:timeValue ?date ; wikibase:timePrecision ?datePrecision .
         BIND("P585" AS ?dateProperty)
       }} UNION {{
-        ?item wdt:P580 ?date .
+        ?item p:P580 ?dateStatement .
+        ?dateStatement psv:P580 ?dateValue .
+        ?dateValue wikibase:timeValue ?date ; wikibase:timePrecision ?datePrecision .
         BIND("P580" AS ?dateProperty)
       }}
       {{
