@@ -236,10 +236,16 @@ async def consultar_wikidata_eventos(desde: int, hasta: int, limite: int):
     """Eventos Wikidata con fecha explícita y coordenadas propias del ítem."""
     endpoint = "https://query-next.wikidata.org/sparql"
     query = f"""
-    SELECT ?item ?itemLabel ?date ?coord WHERE {{
-      ?item wdt:P31 wd:Q1656682 ;
-            wdt:P585 ?date ;
+    SELECT ?item ?itemLabel ?date ?dateProperty ?coord WHERE {{
+      ?item wdt:P31/wdt:P279* wd:Q1656682 ;
             wdt:P625 ?coord .
+      {{
+        ?item wdt:P585 ?date .
+        BIND("P585" AS ?dateProperty)
+      }} UNION {{
+        ?item wdt:P580 ?date .
+        BIND("P580" AS ?dateProperty)
+      }}
       FILTER(YEAR(?date) >= {desde} && YEAR(?date) <= {hasta})
       SERVICE wikibase:label {{ bd:serviceParam wikibase:language "es,en". }}
     }}
@@ -313,7 +319,7 @@ async def historia(desde: int = Query(1900, ge=1, le=PRESENTE),
     eventos = await consultar_wikidata_eventos(desde, hasta, limite)
     return {"desde": desde, "hasta": hasta, "alcance": "global",
             "fuente_id": "wikidata-events",
-            "criterios": ["P31 = evento (Q1656682)", "P585 = fecha explícita", "P625 = coordenadas del mismo elemento"],
+            "criterios": ["P31 = evento o subtipo de evento (Q1656682)", "P585 = punto en el tiempo o P580 = inicio", "P625 = coordenadas del mismo elemento"],
             "total": len(eventos), "eventos": eventos}
 
 
