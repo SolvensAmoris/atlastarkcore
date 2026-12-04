@@ -84,7 +84,7 @@ let boundaryDataSource=null;
 function syncRotation(){
  if(!viewer)return;
  S.rotating=rotationRequested&&!userInteracted&&tilesPending===0&&initialTilesReady;
- $('rotate').textContent=S.rotating?'Pausa giro':'Reanudar giro';
+ $('rotate').textContent=rotationRequested&&!userInteracted?'Pausa giro':'Reanudar giro';
 }
 function stopForUser(){
  if(userInteracted)return;
@@ -286,7 +286,6 @@ async function initCesium(){
  loadAdministrativeBorders();
  const canvas=viewer.scene.canvas;
  ['pointerdown','touchstart','wheel'].forEach(evt=>canvas.addEventListener(evt,stopForUser,{passive:true}));
- viewer.camera.moveStart.addEventListener(stopForUser);
  viewer.camera.moveEnd.addEventListener(()=>{updateAutoPanels();scheduleCenterPlace()});
  viewer.camera.changed.addEventListener(updateAutoPanels);
  viewer.clock.onTick.addEventListener(()=>{
@@ -334,6 +333,7 @@ async function initCesium(){
   S.present=c.presente;S.year=c.presente;$('time').max=c.presente;$('time').value=c.presente;$('year').textContent=c.presente+' · ACTUAL';
   await load();await loadHistory(true);
   scheduleCenterPlace();
+  setInterval(()=>{updateAutoPanels();scheduleCenterPlace()},5000);
   setInterval(()=>{if(S.year>=S.present&&S.layers.has('AGUA'))load();const today=localMonthDay().key;if(today!==historyKey)loadHistory(true)},60000);
   $('status').textContent='Atlas activo · terreno 3D, luz solar y fronteras administrativas';
  })();
