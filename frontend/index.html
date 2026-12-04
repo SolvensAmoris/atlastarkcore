@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#07111b">
 <title>AtlaStarkcore · Atlas Vivo</title>
 <style>
-:root{color-scheme:dark;--bg:#07111b;--panel:rgba(9,20,31,.88);--line:rgba(157,190,211,.16);--muted:#8da4b5;--text:#e7f0f5;--cyan:#62d4e8;--gold:#d9b77b}
+:root{color-scheme:dark;--bg:#07111b;--panel:rgba(9,20,31,.88);--line:rgba(157,190,211,.16);--muted:#8da4b5;--text:#e7f0f5;--cyan:#6E8FA8;--gold:#d9b77b}
 *{box-sizing:border-box}html,body,#globe{margin:0;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#102638 0,#07111b 65%);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,sans-serif}
 #globe{position:absolute;inset:0}#globe .cesium-viewer,#globe .cesium-widget,#globe canvas{width:100%;height:100%}#globe .cesium-viewer-bottom{z-index:2}.glass{background:var(--panel);border:1px solid var(--line);box-shadow:0 16px 50px #0006;backdrop-filter:blur(16px);border-radius:16px}
 #top{position:absolute;top:18px;left:20px;z-index:3;padding:13px 16px;min-width:240px}
@@ -17,7 +17,7 @@
 .layer:last-of-type{border:0}.layer input{accent-color:var(--cyan);width:15px;height:15px}.layer input:disabled{opacity:.4;cursor:not-allowed}.dot{width:8px;height:8px;border-radius:50%;display:inline-block;box-shadow:0 0 12px currentColor}
 .layer label{flex:1;cursor:pointer;font-weight:600;letter-spacing:.04em}.state{font-size:10px;color:var(--muted)}
 select,button{font:inherit;color:var(--text);background:#102333;border:1px solid var(--line);border-radius:9px;padding:8px 10px}
-select{width:100%;margin-top:7px;font-size:12px}button{cursor:pointer;transition:.18s ease}button:hover{border-color:#62d4e8aa;background:#153246}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+select{width:100%;margin-top:7px;font-size:12px}button{cursor:pointer;transition:.18s ease}button:hover{border-color:#6E8FA8aa;background:#153246}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .actions{display:flex;gap:7px;margin-top:12px}.actions button{flex:1;font-size:11px}
 #timeline{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:3;width:min(620px,calc(100% - 40px));padding:13px 17px}
 .timeline-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.year{font-size:18px;font-weight:650}.timeline-meta{text-align:right;min-width:0}.local-clock{font-size:11px;color:var(--cyan);font-variant-numeric:tabular-nums;white-space:nowrap}.local-place{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}.hint{font-size:11px;color:var(--muted)}
@@ -33,17 +33,27 @@ select{width:100%;margin-top:7px;font-size:12px}button{cursor:pointer;transition
 #detail h2{font-size:17px;margin:10px 0}.detail-row{margin:9px 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.detail-row b{color:var(--text);display:block;font-size:10px;text-transform:uppercase;letter-spacing:.1em;margin-bottom:2px}a{color:var(--cyan)}
 #foot{position:absolute;bottom:24px;left:20px;z-index:2;font-size:10px;color:#7890a2;pointer-events:none}
 #toast{position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:5;background:#102333;border:1px solid var(--line);border-radius:99px;padding:8px 14px;color:var(--text);font-size:11px;display:none}
-@media(max-width:700px){#top{top:10px;left:10px;padding:10px 12px;min-width:0}#top .sub{display:none}.title{font-size:16px}#status{top:66px;right:10px;font-size:10px;padding:7px 9px}#controls{top:auto;bottom:120px;left:10px;width:190px;padding:10px}#controls .section{margin-bottom:5px}.layer{padding:5px 0}.state{font-size:9px}#timeline{bottom:10px;width:calc(100% - 20px);padding:10px 12px}#foot{display:none}#discover{top:112px;right:10px;left:10px;width:auto;max-height:31vh;padding:10px}#discover .feed-section{padding-top:7px;margin-top:7px}#discover .feed-item{padding:5px 0}#discover .feed-note{font-size:8px}#history-tools{margin-top:8px;padding-top:7px}#detail{right:10px;top:112px;width:calc(100% - 20px);max-height:42vh}}
+
+#panel-toggle{position:absolute;top:18px;right:20px;z-index:8;padding:9px 13px;font-size:11px;color:var(--text);background:rgba(9,20,31,.9)}
+#center-place{position:absolute;left:20px;bottom:22px;z-index:3;padding:9px 13px;max-width:min(420px,calc(100% - 40px));font-size:11px;color:var(--text);pointer-events:none}
+#center-place .place-main{font-weight:650;color:var(--gold)}
+#center-place .place-meta{font-size:9px;color:var(--muted);margin-top:2px}
+body.panels-hidden #top,body.panels-hidden #status,body.panels-hidden #controls,body.panels-hidden #discover,body.panels-hidden #detail,body.panels-hidden #timeline,body.panels-hidden #foot{display:none!important}
+#status{top:66px}
+.cesium-viewer-bottom{display:none}
+@media(max-width:700px){#panel-toggle{top:10px;right:10px;padding:8px 10px}#status{top:54px;right:10px}#center-place{left:10px;bottom:100px;max-width:calc(100% - 20px);font-size:10px}#top{top:10px;left:10px;padding:10px 12px;min-width:0}#top .sub{display:none}.title{font-size:16px}#status{top:66px;right:10px;font-size:10px;padding:7px 9px}#controls{top:auto;bottom:120px;left:10px;width:190px;padding:10px}#controls .section{margin-bottom:5px}.layer{padding:5px 0}.state{font-size:9px}#timeline{bottom:10px;width:calc(100% - 20px);padding:10px 12px}#foot{display:none}#discover{top:112px;right:10px;left:10px;width:auto;max-height:31vh;padding:10px}#discover .feed-section{padding-top:7px;margin-top:7px}#discover .feed-item{padding:5px 0}#discover .feed-note{font-size:8px}#history-tools{margin-top:8px;padding-top:7px}#detail{right:10px;top:112px;width:calc(100% - 20px);max-height:42vh}}
 </style>
 </head>
 <body>
 <div id="globe"></div>
 <header id="top" class="glass"><div class="brand">StarkCore Labs · Experimento</div><div class="title">ATLASTARKCORE</div><div class="sub">Un atlas para explorar patrones en el planeta</div></header>
 <div id="status" class="glass">Preparando el globo y consultando fuentes…</div>
+<button id="panel-toggle" class="glass" type="button" aria-expanded="true" aria-controls="controls discover timeline">Ocultar paneles</button>
+<div id="center-place" class="glass" aria-live="polite">Centro del mapa · localizando…</div>
 <section id="controls" class="glass">
   <p class="section">Capas del atlas</p>
   <div class="layer"><span class="dot" style="color:#d9b77b;background:#d9b77b"></span><label for="terra">TIERRA</label><input id="terra" type="checkbox" checked><span class="state">explorar</span></div>
-  <div class="layer"><span class="dot" style="color:#62d4e8;background:#62d4e8"></span><label for="agua">AGUA</label><input id="agua" type="checkbox" checked><span class="state">en vivo</span></div>
+  <div class="layer"><span class="dot" style="color:#6E8FA8;background:#6E8FA8"></span><label for="agua">AGUA</label><input id="agua" type="checkbox" checked><span class="state">en vivo</span></div>
   <div class="layer"><span class="dot" style="color:#ff805f;background:#ff805f"></span><label for="fuego">FUEGO</label><input id="fuego" type="checkbox" disabled aria-label="FUEGO, próximamente"><span class="state">próximamente</span></div>
   <div class="layer"><span class="dot" style="color:#b5d8ef;background:#b5d8ef"></span><label for="aire">AIRE</label><input id="aire" type="checkbox" disabled aria-label="AIRE, próximamente"><span class="state">próximamente</span></div>
   <p class="section" style="margin-top:15px">Filtrar por fuente</p>
@@ -51,23 +61,90 @@ select{width:100%;margin-top:7px;font-size:12px}button{cursor:pointer;transition
   <div class="actions"><button id="rotate">Pausa giro</button><button id="clear">Limpiar exploración</button></div>
 </section>
 <aside id="discover" class="glass">
-  <div class="discover-head"><div><div class="brand">ATLAS · DESCUBRIMIENTO</div><div class="discover-title">Memoria del mundo</div><div class="discover-sub" id="discover-date">Consultando fecha local…</div></div><span class="dot" style="color:#62d4e8;background:#62d4e8"></span></div>
+  <div class="discover-head"><div><div class="brand">ATLAS · DESCUBRIMIENTO</div><div class="discover-title">Memoria del mundo</div><div class="discover-sub" id="discover-date">Consultando fecha local…</div></div><span class="dot" style="color:#6E8FA8;background:#6E8FA8"></span></div>
   <div class="feed-section" style="border:0;padding-top:0;margin-top:0"><div class="feed-heading">Un día como hoy · Global</div><div id="history-feed" class="feed-note">Cargando efemérides…</div><div class="feed-note">Wikipedia en español · CC BY-SA 4.0 · <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener noreferrer">licencia</a>. Los acontecimientos no están geolocalizados.</div></div>
   <div id="history-tools"><div class="feed-heading">Explorar acontecimientos · Wikidata</div><div class="history-fields"><label>Desde<input id="history-from" type="number" min="1" max="2026" value="1900"></label><label>Hasta<input id="history-to" type="number" min="1" max="2026" value="1920"></label></div><button id="history-search">Buscar eventos con fecha y coordenadas</button><div id="historical-feed" class="feed-note">Solo se aceptan fechas y coordenadas declaradas en el mismo elemento.</div><div class="feed-note">Wikidata · P585 + P625. La coordenada no demuestra por sí sola el lugar exacto del suceso.</div></div><div class="feed-section"><div class="feed-heading">Sismos recientes · USGS</div><div id="live-feed" class="feed-note">Cargando feed sísmico…</div><div class="feed-note">Feed global de las últimas 24 horas. El contador indica todos los sismos cargados; la lista muestra los 10 más recientes. Pulsa un punto para abrir su ficha. Crédito: U.S. Geological Survey · <a href="https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits" target="_blank" rel="noopener noreferrer">derechos y atribución</a>.</div></div>
  </aside>
  <aside id="detail" class="glass"></aside>
 <section id="timeline" class="glass"><div class="timeline-head"><span class="section" style="margin:0">Línea temporal</span><div class="timeline-meta"><div id="year" class="year">Cargando…</div><div id="local-clock" class="local-clock">Hora local…</div><div id="local-place" class="local-place">Detectando región por IP…</div></div></div><input id="time" type="range" min="-1600" max="2026" value="2026"><div class="hint">El control filtra los datos disponibles; no existe todavía un archivo histórico continuo. FUEGO y AIRE aún no tienen fuentes conectadas.</div></section>
-<div id="foot">USGS · Wikipedia · Visualización experimental · Desarrollado por StarkCore Labs.</div><div id="toast"></div>
+<div id="foot">USGS · Wikipedia · NASA GIBS · Natural Earth · Visualización experimental · Desarrollado por StarkCore Labs.</div><div id="toast"></div>
 <link href="https://cesium.com/downloads/cesiumjs/releases/1.138/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
 <script>window.CESIUM_BASE_URL="https://cesium.com/downloads/cesiumjs/releases/1.138/Build/Cesium/";</script>
 <script src="https://cesium.com/downloads/cesiumjs/releases/1.138/Build/Cesium/Cesium.js"></script>
 <script>
-const $=id=>document.getElementById(id), COLORS={TIERRA:'#d9b77b',AGUA:'#62d4e8',FUEGO:'#ff805f',AIRE:'#b5d8ef'};
+const $=id=>document.getElementById(id), COLORS={TIERRA:'#d9b77b',AGUA:'#6E8FA8',FUEGO:'#ff805f',AIRE:'#b5d8ef'};
 let clockZone=null,clockTimer=null;
 function startLocalClock(info){clockZone=info.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';const place=[info.city,info.country].filter(Boolean).join(', ');$('local-place').textContent=place?place+' · '+clockZone:clockZone+(info.source==='device'?' · zona del dispositivo':'');const tick=()=>{const now=new Date();try{$('local-clock').textContent=new Intl.DateTimeFormat('es-MX',{timeZone:clockZone,dateStyle:'medium',timeStyle:'medium',hourCycle:'h23'}).format(now)}catch{$('local-clock').textContent=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'medium',hourCycle:'h23'}).format(now)}};tick();if(clockTimer)clearInterval(clockTimer);clockTimer=setInterval(tick,1000)}
 const S={year:2026,present:2026,layers:new Set(['TIERRA','AGUA']),base:[],explored:[],source:'all',rotating:true};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let viewer,refreshTimer,entityRevision=0,atlasEntityIds=[];
+let rotationRequested=true,userInteracted=false,tilesPending=1,initialTilesReady=false;
+let panelsManualHidden=false,panelsAutoHidden=false,allowPanelsAtCloseZoom=false,placeTimer=null,lastPlaceKey='';
+let boundaryDataSource=null;
+function syncRotation(){
+ if(!viewer)return;
+ S.rotating=rotationRequested&&!userInteracted&&tilesPending===0&&initialTilesReady;
+ $('rotate').textContent=S.rotating?'Pausa giro':'Reanudar giro';
+}
+function stopForUser(){
+ if(userInteracted)return;
+ userInteracted=true;rotationRequested=false;syncRotation();
+}
+function applyPanelVisibility(){
+ const hidden=panelsManualHidden||panelsAutoHidden;
+ document.body.classList.toggle('panels-hidden',hidden);
+ $('panel-toggle').textContent=hidden?'Mostrar paneles':'Ocultar paneles';
+ $('panel-toggle').setAttribute('aria-expanded',String(!hidden));
+}
+function updateAutoPanels(){
+ if(!viewer)return;
+ const h=viewer.camera.positionCartographic.height;
+ if(h<1800000&&!allowPanelsAtCloseZoom)panelsAutoHidden=true;
+ else if(h>2300000){panelsAutoHidden=false;allowPanelsAtCloseZoom=false}
+ applyPanelVisibility();
+}
+function centerCartographic(){
+ const canvas=viewer.scene.canvas;
+ const center=new Cesium.Cartesian2(canvas.clientWidth/2,canvas.clientHeight/2);
+ const ray=viewer.camera.getPickRay(center);
+ const hit=ray&&viewer.scene.globe.pick(ray,viewer.scene);
+ if(hit)return Cesium.Cartographic.fromCartesian(hit);
+ const surface=viewer.camera.pickEllipsoid(center,viewer.scene.globe.ellipsoid);
+ return surface?Cesium.Cartographic.fromCartesian(surface):null;
+}
+function scheduleCenterPlace(){
+ clearTimeout(placeTimer);
+ placeTimer=setTimeout(async()=>{
+  if(!viewer)return;
+  const c=centerCartographic();
+  if(!c)return;
+  const lat=Cesium.Math.toDegrees(c.latitude),lon=Cesium.Math.toDegrees(c.longitude);
+  const key=lat.toFixed(2)+','+lon.toFixed(2);
+  if(key===lastPlaceKey)return;
+  lastPlaceKey=key;
+  const host=$('center-place');
+  host.innerHTML='<div class="place-main">Consultando el centro del mapa…</div><div class="place-meta">'+lat.toFixed(3)+'°, '+lon.toFixed(3)+'°</div>';
+  try{
+   const r=await fetch('/api/lugar?lat='+lat.toFixed(3)+'&lon='+lon.toFixed(3),{cache:'no-store'});
+   if(!r.ok)throw Error('HTTP '+r.status);
+   const d=await r.json();
+   const main=[d.localidad,d.estado,d.pais].filter(Boolean).join(', ')||'Lugar sin nombre disponible';
+   host.innerHTML='<div class="place-main">'+esc(main)+'</div><div class="place-meta">Centro del mapa · '+lat.toFixed(3)+'°, '+lon.toFixed(3)+'°</div>';
+  }catch(e){
+   host.innerHTML='<div class="place-main">Ubicación no disponible</div><div class="place-meta">Centro del mapa · '+lat.toFixed(3)+'°, '+lon.toFixed(3)+'°</div>';
+  }
+ },1100);
+}
+async function loadAdministrativeBorders(){
+ const url='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_1_states_provinces.geojson';
+ try{
+  boundaryDataSource=await Cesium.GeoJsonDataSource.load(url,{
+   stroke:Cesium.Color.fromCssColorString('#6E8FA8').withAlpha(.42),
+   strokeWidth:1.15,fill:Cesium.Color.TRANSPARENT,clampToGround:true
+  });
+  if(viewer)viewer.dataSources.add(boundaryDataSource);
+ }catch(e){console.warn('No se pudieron cargar las fronteras administrativas',e)}
+}
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
 function visible(){return [...S.base,...(S.layers.has('TIERRA')?S.explored:[])].filter(n=>S.layers.has(n.elemento)&&(S.source==='all'||n.fuente_id===S.source))}
 function draw(){if(viewer)syncGlobeEntities(visible());renderLiveFeed()}
@@ -153,6 +230,7 @@ async function syncGlobeEntities(nodes){
   atlasEntityIds.push(id);
  });
 }
+
 async function initCesium(){
  $('status').textContent='Iniciando CesiumJS…';
  const tr=await fetch('/api/cesium-token',{cache:'no-store'});
@@ -168,21 +246,55 @@ async function initCesium(){
  });
  viewer.scene.backgroundColor=Cesium.Color.fromCssColorString('#07111b');
  viewer.scene.globe.baseColor=Cesium.Color.fromCssColorString('#102638');
- viewer.scene.globe.enableLighting=true;
- viewer.scene.globe.showGroundAtmosphere=true;
+ const globe=viewer.scene.globe;
+ globe.enableLighting=true;
+ globe.dynamicAtmosphereLighting=true;
+ globe.dynamicAtmosphereLightingFromSun=true;
+ globe.showGroundAtmosphere=true;
+ globe.depthTestAgainstTerrain=true;
+ viewer.scene.light=new Cesium.SunLight();
+ viewer.clock.currentTime=Cesium.JulianDate.fromDate(new Date());
+ viewer.clock.clockStep=Cesium.ClockStep.SYSTEM_CLOCK;
+ viewer.clock.multiplier=1;
+ viewer.clock.shouldAnimate=true;
  viewer.scene.screenSpaceCameraController.minimumZoomDistance=120;
  viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(-103,25,27000000),orientation:{heading:0,pitch:Cesium.Math.toRadians(-90),roll:0}});
- $('status').textContent='Cargando imágenes satelitales y terreno 3D…';
- const [terrain,imagery]=await Promise.all([
-  Cesium.createWorldTerrainAsync({requestVertexNormals:true,requestWaterMask:true}),
-  Cesium.createWorldImageryAsync({style:Cesium.IonWorldImageryStyle.AERIAL})
- ]);
+ $('status').textContent='Cargando terreno, imágenes y fronteras…';
+ const terrainPromise=Cesium.createWorldTerrainAsync({requestVertexNormals:true,requestWaterMask:true});
+ const imageryPromise=Cesium.createWorldImageryAsync({style:Cesium.IonWorldImageryStyle.AERIAL});
+ const [terrain,imagery]=await Promise.all([terrainPromise,imageryPromise]);
  viewer.terrainProvider=terrain;
- viewer.imageryLayers.addImageryProvider(imagery);
- viewer.scene.globe.depthTestAgainstTerrain=true;
- viewer.clock.onTick.addEventListener(()=>{if(S.rotating)viewer.camera.rotate(Cesium.Cartesian3.UNIT_Z,0.000012)});
- const handler=new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+ const dayLayer=viewer.imageryLayers.addImageryProvider(imagery);
+ dayLayer.dayAlpha=1;
+ dayLayer.nightAlpha=.22;
+ const nightProvider=new Cesium.WebMapServiceImageryProvider({
+  url:'https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi',
+  layers:'VIIRS_Night_Lights',
+  parameters:{service:'WMS',version:'1.1.1',request:'GetMap',styles:'',format:'image/png',transparent:true,time:'2016-01-01'},
+  tilingScheme:new Cesium.WebMercatorTilingScheme(),
+  maximumLevel:8
+ });
+ const nightLayer=viewer.imageryLayers.addImageryProvider(nightProvider);
+ nightLayer.dayAlpha=0;
+ nightLayer.nightAlpha=.96;
+ nightLayer.brightness=1.7;
+ viewer.scene.globe.tileLoadProgressEvent.addEventListener(pending=>{
+  tilesPending=pending;
+  if(pending===0&&dayLayer.ready&&nightLayer.ready)initialTilesReady=true;
+  syncRotation();
+ });
+ loadAdministrativeBorders();
+ const canvas=viewer.scene.canvas;
+ ['pointerdown','touchstart','wheel'].forEach(evt=>canvas.addEventListener(evt,stopForUser,{passive:true}));
+ viewer.camera.moveStart.addEventListener(stopForUser);
+ viewer.camera.moveEnd.addEventListener(()=>{updateAutoPanels();scheduleCenterPlace()});
+ viewer.camera.changed.addEventListener(updateAutoPanels);
+ viewer.clock.onTick.addEventListener(()=>{
+  if(S.rotating&&tilesPending===0&&!userInteracted)viewer.camera.rotate(Cesium.Cartesian3.UNIT_Z,0.000008);
+ });
+ const handler=new Cesium.ScreenSpaceEventHandler(canvas);
  handler.setInputAction(movement=>{
+  stopForUser();
   const picked=viewer.scene.pick(movement.position);
   const entity=picked&&picked.id;
   if(entity&&entity.properties&&entity.properties.atlasNode&&entity.properties.atlasNode.getValue()){
@@ -196,7 +308,16 @@ async function initCesium(){
  },Cesium.ScreenSpaceEventType.LEFT_CLICK);
  Object.entries({terra:'TIERRA',agua:'AGUA',fuego:'FUEGO',aire:'AIRE'}).forEach(([id,layer])=>$(id).addEventListener('change',e=>{e.target.checked?S.layers.add(layer):S.layers.delete(layer);if(layer==='TIERRA'&&!e.target.checked)S.explored=[];load()}));
  $('source').onchange=e=>{S.source=e.target.value;draw()};
- $('rotate').onclick=()=>{S.rotating=!S.rotating;$('rotate').textContent=S.rotating?'Pausa giro':'Reanudar giro'};
+ $('rotate').onclick=()=>{
+  if(rotationRequested&&!userInteracted){rotationRequested=false}
+  else{rotationRequested=true;userInteracted=false}
+  syncRotation();
+ };
+ $('panel-toggle').onclick=()=>{
+  if(panelsAutoHidden){allowPanelsAtCloseZoom=true;panelsAutoHidden=false}
+  else panelsManualHidden=!panelsManualHidden;
+  applyPanelVisibility();
+ };
  $('clear').onclick=()=>{S.explored=[];draw();notify('Exploración local limpiada')};
  $('history-search').onclick=async()=>{
   const from=Number($('history-from').value),to=Number($('history-to').value),host=$('historical-feed');
@@ -212,10 +333,12 @@ async function initCesium(){
   const r=await fetch('/api/config');if(!r.ok)throw Error('config '+r.status);const c=await r.json();
   S.present=c.presente;S.year=c.presente;$('time').max=c.presente;$('time').value=c.presente;$('year').textContent=c.presente+' · ACTUAL';
   await load();await loadHistory(true);
+  scheduleCenterPlace();
   setInterval(()=>{if(S.year>=S.present&&S.layers.has('AGUA'))load();const today=localMonthDay().key;if(today!==historyKey)loadHistory(true)},60000);
-  $('status').textContent='Atlas activo · terreno 3D e imágenes satelitales';
+  $('status').textContent='Atlas activo · terreno 3D, luz solar y fronteras administrativas';
  })();
 }
+
 initCesium().catch(e=>{$('status').textContent='Cesium no disponible: '+e.message;console.error('Cesium init failed',e)});
 
 </script>
