@@ -273,7 +273,7 @@ async def consultar_wikidata_eventos(desde: int, hasta: int, limite: int):
     for row in data.get("results", {}).get("bindings", []):
         item_uri = row.get("item", {}).get("value", "")
         coord = row.get("coord", {}).get("value", "")
-        match = re.search(r"Point\\(\\s*([-+0-9.]+)\\s+([-+0-9.]+)\\s*\\)", coord)
+        match = re.search(r"Point\(\s*([-+0-9.]+)\s+([-+0-9.]+)\s*\)", coord)
         if not match or "/entity/" not in item_uri:
             continue
         try:
@@ -281,7 +281,7 @@ async def consultar_wikidata_eventos(desde: int, hasta: int, limite: int):
             if not (-180 <= lon <= 180 and -90 <= lat <= 90):
                 continue
             date_value = row.get("date", {}).get("value", "")
-            year_match = re.match(r"^[+-]?(\\d{4,})", date_value)
+            year_match = re.match(r"^[+-]?(\d{4,})", date_value)
             if not year_match:
                 continue
             year = int(year_match.group(1))
