@@ -1,6 +1,6 @@
 """AtlaStarkcore · Atlas Vivo · MVP v0.1."""
 from __future__ import annotations
-import json, logging, sqlite3, time
+import json, logging, os, sqlite3, time
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -363,6 +363,17 @@ async def efemerides(response: Response, fecha: str = Query(...)):
         "atribucion": "Wikipedia en español; contenido bajo CC BY-SA 4.0.",
     }
 
+
+
+@app.get("/api/cesium-token")
+def cesium_token(response: Response):
+    """Entrega el token de visualización Cesium al cliente; Vercel lo almacena cifrado."""
+    token = os.getenv("CESIUM_ION_TOKEN")
+    if not token:
+        raise HTTPException(503, "Cesium ion no está configurado")
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return {"accessToken": token}
 
 @app.get("/api/config")
 def config():
