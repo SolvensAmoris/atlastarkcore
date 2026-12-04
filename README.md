@@ -22,9 +22,9 @@ Atlas geográfico experimental con cuatro capas: TIERRA, AGUA, FUEGO y AIRE. El 
 - **Interfaz:** HTML/CSS/JavaScript sin framework de frontend.
 - **Catálogo:** `catalogo/fuentes.json`, cargado y validado al iniciar la aplicación.
 - **Entrada de Vercel:** `api/index.py`, que importa `backend.app:app`.
-- **Fuentes de datos:** USGS Earthquake GeoJSON, Wikipedia geosearch, BigDataCloud (geocodificación inversa del centro del mapa), NASA GIBS (luces nocturnas VIIRS Black Marble) y Natural Earth (fronteras administrativas generalizadas).
+- **Fuentes de datos:** USGS Earthquake GeoJSON, Wikipedia geosearch, Natural Earth (localidades y fronteras administrativas), NASA GIBS (luces nocturnas VIIRS Black Marble) y Natural Earth (fronteras administrativas generalizadas).
 - **Iluminación:** Cesium calcula la posición solar usando el reloj del sistema en UTC. La zona horaria local se usa únicamente para mostrar la hora al visitante.
-- **Fronteras:** Natural Earth Admin 1 a escala 1:50m; son divisiones administrativas de referencia, no límites jurídicos ni una resolución cartográfica de alta precisión.
+- **Fronteras:** Natural Earth Admin 1 a escala 1:50m y puntos de localidades pobladas; la localidad mostrada es la más cercana dentro de 150 km. Son divisiones administrativas de referencia, no límites jurídicos ni una resolución cartográfica de alta precisión.
 - **Persistencia:** SQLite en `/tmp/atlastarkcore-atlas.db`. En Vercel, `/tmp` es efímero.
 - **Caché:** memoria por instancia; puede reiniciarse entre invocaciones.
 - **Visualización:** CesiumJS y servicios externos; el navegador necesita conexión a internet.
@@ -56,7 +56,6 @@ Abrir `http://127.0.0.1:8000`. La documentación interactiva de la API está en 
 
 - `GET /api/health`
 - `GET /api/clock` (zona horaria y región aproximadas del visitante, cuando Vercel las proporciona)
-- `GET /api/lugar?lat=25&lon=-103` (nombre del lugar bajo el centro del mapa)
 - `GET /api/cesium-token` (entrega al cliente el token de visualización Cesium ion)
 - `GET /api/config`
 - `GET /api/catalogo`
@@ -70,7 +69,7 @@ Abrir `http://127.0.0.1:8000`. La documentación interactiva de la API está en 
 - Los eventos USGS pueden actualizarse o revisarse después de su publicación.
 - Los resultados de Wikipedia son exploración geográfica, no validación independiente de cada afirmación del artículo.
 - La etiqueta de evidencia describe el tipo de registro; no valida por sí sola su contenido.
-- CesiumJS, Cesium ion, NASA GIBS, Natural Earth y BigDataCloud son servicios externos; su disponibilidad y cobertura no dependen de este proyecto.\n- Las luces nocturnas VIIRS Black Marble usadas por NASA GIBS son un compuesto histórico (2012/2016), no una medición en tiempo real. El terminador día/noche sí cambia con el reloj actual.\n- El token de Cesium ion se almacena como variable sensible `CESIUM_ION_TOKEN` en Vercel, pero CesiumJS necesita usarlo desde el navegador. Por tanto, no es un secreto una vez entregado al cliente: debe ser de privilegios mínimos y restringirse por dominio en Cesium ion. No lo publiques en el repositorio ni en documentación.
+- CesiumJS, Cesium ion, NASA GIBS y Natural Earth son recursos externos; su disponibilidad y cobertura no dependen de este proyecto.\n- Las luces nocturnas VIIRS Black Marble usadas por NASA GIBS son un compuesto histórico (2012/2016), no una medición en tiempo real. El terminador día/noche sí cambia con el reloj actual.\n- El token de Cesium ion se almacena como variable sensible `CESIUM_ION_TOKEN` en Vercel, pero CesiumJS necesita usarlo desde el navegador. Por tanto, no es un secreto una vez entregado al cliente: debe ser de privilegios mínimos y restringirse por dominio en Cesium ion. No lo publiques en el repositorio ni en documentación.
 
 ## Demo
 
